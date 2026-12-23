@@ -124,6 +124,7 @@ body{display:flex;align-items:center;justify-content:center}
 .cal-cell.today .cal-dur{color:rgba(255,255,255,.8)}
 .cal-dot{width:4px;height:4px;border-radius:50%;margin-top:1px}
 .cal-dot.short{background:var(--red) !important}
+.cal-dot.muted{background:var(--sub-2) !important}
 .cal-cell.today .cal-dot{background:#fff !important}
 .cal-cell.empty{cursor:default}
 /* FAB */
@@ -661,13 +662,14 @@ body{display:flex;align-items:center;justify-content:center}
       var st = stateById(r.status);
       var h = durationOf(r);
       var short = h != null && h < STD_HOURS;
+      var dotColor = h == null ? 'var(--sub-2)' : (short ? 'var(--red)' : esc(st.color));
       var d = parseYmd(r.date);
       var running = r.start && !r.end;
       var endShow = r.end || (running ? expectedEnd(r.start) : '');
       var durHtml = h != null ? h.toFixed(2) + 'h' : '-';
       return '<div class="rec-row" data-id="'+esc(r.id)+'">' +
         '<div class="rec-left">' +
-          '<span class="dot" style="background:'+(short ? 'var(--red)' : esc(st.color))+'"></span>' +
+          '<span class="dot" style="background:'+dotColor+'"></span>' +
           '<div><span class="rec-date">'+esc(r.date.slice(5))+'</span><span class="rec-wd">'+WEEKDAYS[d.getDay()]+'</span>' +
           (r.note ? '<div class="rec-note">'+esc(r.note)+'</div>' : '') + '</div>' +
         '</div>' +
@@ -700,11 +702,12 @@ body{display:flex;align-items:center;justify-content:center}
       var h = rec ? durationOf(rec) : null;
       var st = rec ? stateById(rec.status) : null;
       var short = h != null && h < STD_HOURS;
+      var muted = h == null;
       var cls = 'cal-cell' + (ds === tStr ? ' today' : '');
       cells += '<div class="'+cls+'" data-date="'+ds+'"><div class="cal-num-wrap">' +
         '<div class="cal-num">'+day+'</div>' +
         (h != null ? '<div class="cal-dur">'+h.toFixed(2)+'</div>' : '') +
-        (st ? '<div class="cal-dot'+(short ? ' short' : '')+'"'+(short ? '' : ' style="background:'+esc(st.color)+'"')+'></div>' : '') +
+        (st ? '<div class="cal-dot'+(short ? ' short' : (muted ? ' muted' : ''))+'"'+(short || muted ? '' : ' style="background:'+esc(st.color)+'"')+'></div>' : '') +
         '</div></div>';
     }
     document.getElementById('calGrid').innerHTML = cells;
