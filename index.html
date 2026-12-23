@@ -32,7 +32,8 @@ body{display:flex;align-items:center;justify-content:center}
 @media (max-width:430px){
   body{background:#fff;display:block}
   .phone{width:100%;height:100dvh;border-radius:0;box-shadow:none}
-  .topbar{padding-top:22px}
+  .topbar{padding-top:calc(22px + env(safe-area-inset-top))}
+  .fab{bottom:calc(34px + env(safe-area-inset-bottom))}
 }
 /* app shell */
 .app{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
@@ -762,7 +763,13 @@ body{display:flex;align-items:center;justify-content:center}
   // 自定义时间滚轮
   var TIME_ITEM_H = 40, tpTarget = 'end', tpInitial = '';
   function haptic(ms){
-    try{ if(navigator.vibrate) navigator.vibrate(ms || 10); }catch(e){}
+    try{
+      if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.worklogHaptic){
+        window.webkit.messageHandlers.worklogHaptic.postMessage(ms >= 15 ? 'medium' : 'light');
+        return;
+      }
+      if(navigator.vibrate) navigator.vibrate(ms || 10);
+    }catch(e){}
   }
   function buildTimeCol(el, max, val){
     var html = '<div class="tp-pad"></div>';
