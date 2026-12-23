@@ -57,11 +57,19 @@ body{display:flex;align-items:center;justify-content:center}
 .segment button.active{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.06)}
 /* stats */
 .stats{
-  margin:12px 20px 0;background:var(--card);border-radius:16px;height:56px;
-  display:flex;align-items:center;justify-content:space-around;cursor:pointer;flex:0 0 auto;
-  transition:background .15s;
+  margin:12px 20px 0;background:var(--card);border-radius:16px;padding:10px 14px 12px;
+  cursor:pointer;flex:0 0 auto;transition:background .15s;
 }
 .stats:active{background:#ececf0}
+.stats-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.stats-month{font-size:12px;font-weight:650;color:#55555b}
+.stats-nav{display:flex;align-items:center;gap:6px}
+.stats-arrow{
+  width:24px;height:24px;border:0;border-radius:8px;background:#fff;color:#555;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;line-height:1;
+}
+.stats-arrow:active{background:#e6e6ea}
+.stats-nums{display:flex;align-items:center;justify-content:space-around}
 .stat{display:flex;align-items:baseline;gap:3px;white-space:nowrap}
 .stat b{font-size:16px;font-weight:750;letter-spacing:-.2px}
 .stat span{font-size:11px;color:var(--sub)}
@@ -618,18 +626,31 @@ body{display:flex;align-items:center;justify-content:center}
     toast._t = setTimeout(function(){ el.classList.remove('show'); }, 1800);
   }
 
-  // ---------- stats ----------
+  // ---------- stats (按月统计，与日历月份联动) ----------
   function renderStats(){
+    var ym = viewYear + '-' + pad(viewMonth + 1);
     var total = 0, days = 0;
-    db.records.forEach(function(r){ var h = durationOf(r); if(h != null){ total += h; days++; } });
+    db.records.forEach(function(r){
+      if(r.date.slice(0,7) !== ym) return;
+      var h = durationOf(r); if(h != null){ total += h; days++; }
+    });
     var avg = days ? total / days : 0;
     var extra = total - days * STD_HOURS;
     var extraTxt = (extra >= 0 ? '+' : '') + extra.toFixed(2);
     document.getElementById('statsBar').innerHTML =
-      '<div class="stat"><b>'+days+'</b><span>天</span></div>' +
-      '<div class="stat"><b>'+total.toFixed(2)+'</b><span>总工时</span></div>' +
-      '<div class="stat"><b>'+avg.toFixed(2)+'</b><span>均/天</span></div>' +
-      '<div class="stat extra'+(extra < 0 ? ' negative' : '')+'"><b>'+extraTxt+'</b><span>额外</span></div>';
+      '<div class="stats-head">' +
+        '<div class="stats-month">'+viewYear+'年'+(viewMonth+1)+'月</div>' +
+        '<div class="stats-nav">' +
+          '<button class="stats-arrow" id="statPrev" aria-label="上个月">‹</button>' +
+          '<button class="stats-arrow" id="statNext" aria-label="下个月">›</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="stats-nums">' +
+        '<div class="stat"><b>'+days+'</b><span>天</span></div>' +
+        '<div class="stat"><b>'+total.toFixed(2)+'</b><span>总工时</span></div>' +
+        '<div class="stat"><b>'+avg.toFixed(2)+'</b><span>均/天</span></div>' +
+        '<div class="stat extra'+(extra < 0 ? ' negative' : '')+'"><b>'+extraTxt+'</b><span>额外</span></div>' +
+      '</div>';
   }
 
   // ---------- list ----------
@@ -1015,7 +1036,21 @@ body{display:flex;align-items:center;justify-content:center}
   document.getElementById('tabList').addEventListener('click', function(){ setTab('list'); });
   document.getElementById('tabCal').addEventListener('click', function(){ setTab('cal'); });
   document.getElementById('fab').addEventListener('click', function(){ openRecordEditor(null); });
-  document.getElementById('statsBar').addEventListener('click', function(){ renderComp(); openSheet('sheetComp'); });
+  function shiftMonth(delta){
+    viewMonth += delta;
+    if(viewMonth < 0){ viewMonth = 11; viewYear--; }
+    if(viewMonth > 11){ viewMonth = 0; viewYear++; }
+    renderStats(); renderCalendar();
+  }
+  function jumpToday(){
+    var d = new Date(); viewYear = d.getFullYear(); viewMonth = d.getMonth();
+    renderStats(); renderCalendar();
+  }
+  document.getElementById('statsBar').addEventListener('click', function(e){
+    if(e.target.closest('#statPrev')){ shiftMonth(-1); return; }
+    if(e.target.closest('#statNext')){ shiftMonth(1); return; }
+    renderComp(); openSheet('sheetComp');
+  });
   document.getElementById('btnRefresh').addEventListener('click', function(){
     renderAll(); renderSettings(); toast('已刷新');
   });
@@ -1038,20 +1073,10 @@ body{display:flex;align-items:center;justify-content:center}
     for(var i=0;i<db.records.length;i++) if(db.records[i].date === ds){ found = db.records[i]; break; }
     openRecordEditor(found, ds);
   });
-  document.getElementById('calTitle').addEventListener('click', function(){
-    var d = new Date(); viewYear = d.getFullYear(); viewMonth = d.getMonth(); renderCalendar();
-  });
-  document.getElementById('btnToday').addEventListener('click', function(){
-    var d = new Date(); viewYear = d.getFullYear(); viewMonth = d.getMonth(); renderCalendar();
-  });
-  document.getElementById('btnPrev').addEventListener('click', function(){
-    viewMonth--; if(viewMonth < 0){ viewMonth = 11; viewYear--; }
-    renderCalendar();
-  });
-  document.getElementById('btnNext').addEventListener('click', function(){
-    viewMonth++; if(viewMonth > 11){ viewMonth = 0; viewYear++; }
-    renderCalendar();
-  });
+  document.getElementById('calTitle').addEventListener('click', jumpToday);
+  document.getElementById('btnToday').addEventListener('click', jumpToday);
+  document.getElementById('btnPrev').addEventListener('click', function(){ shiftMonth(-1); });
+  document.getElementById('btnNext').addEventListener('click', function(){ shiftMonth(1); });
 
   // ---------- data import/export ----------
   document.getElementById('btnExport').addEventListener('click', function(){
