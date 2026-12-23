@@ -269,6 +269,12 @@ body{display:flex;align-items:center;justify-content:center}
   padding:14px 24px 28px;box-shadow:0 -8px 30px rgba(0,0,0,.08);
 }
 .time-picker.show{transform:translateY(0)}
+.tp-caret{
+  position:absolute;top:-7px;width:14px;height:14px;background:#fff;
+  transform:rotate(45deg);border-radius:2px 0 0 0;
+  border-top:1px solid rgba(0,0,0,.15);border-left:1px solid rgba(0,0,0,.15);
+  pointer-events:none;
+}
 .tp-quick{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;min-height:30px}
 .tp-quick button{border:0;background:var(--card);color:var(--blue);border-radius:14px;padding:6px 12px;font-size:12px;font-family:inherit;cursor:pointer}
 .tp-quick button:active{background:#e6e6ea}
@@ -435,6 +441,7 @@ body{display:flex;align-items:center;justify-content:center}
   <!-- 自定义时间滚轮选择器 -->
   <div class="time-overlay" id="timeOverlay"></div>
   <div class="time-picker" id="timePicker">
+    <div class="tp-caret" id="tpCaret"></div>
     <div class="tp-quick" id="tpQuick"></div>
     <div class="tp-wheel">
       <div class="tp-highlight"></div>
@@ -806,8 +813,11 @@ body{display:flex;align-items:center;justify-content:center}
   function openTimePicker(which){
     tpTarget = which;
     tpInitial = which === 'start' ? recStart : recEnd;
+    var activeWrap = document.getElementById(which === 'start' ? 'startWrap' : 'endWrap');
     document.getElementById('startWrap').classList.toggle('active', which === 'start');
     document.getElementById('endWrap').classList.toggle('active', which === 'end');
+    var wr = activeWrap.getBoundingClientRect(), pr = document.getElementById('timePicker').getBoundingClientRect();
+    document.getElementById('tpCaret').style.left = (wr.left + wr.width / 2 - pr.left - 7) + 'px';
     var cur = tpInitial || (which === 'end' && recStart ? expectedEnd(recStart) : nowTime());
     var parts = cur.split(':');
     buildTimeCol(document.getElementById('tpHour'), 23, +parts[0]);
