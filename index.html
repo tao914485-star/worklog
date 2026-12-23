@@ -761,12 +761,16 @@ body{display:flex;align-items:center;justify-content:center}
 
   // 自定义时间滚轮
   var TIME_ITEM_H = 40, tpTarget = 'end', tpInitial = '';
+  function haptic(ms){
+    try{ if(navigator.vibrate) navigator.vibrate(ms || 10); }catch(e){}
+  }
   function buildTimeCol(el, max, val){
     var html = '<div class="tp-pad"></div>';
     for(var i=0;i<=max;i++) html += '<div class="tp-item'+(i === val ? ' sel' : '')+'" data-v="'+i+'">'+pad(i)+'</div>';
     html += '<div class="tp-pad"></div>';
     el.innerHTML = html;
     el.scrollTop = val * TIME_ITEM_H;
+    el._lastVal = val;
   }
   function wheelVal(el){
     var max = el.id === 'tpHour' ? 23 : 59;
@@ -778,12 +782,15 @@ body{display:flex;align-items:center;justify-content:center}
   [['tpHour',23],['tpMin',59]].forEach(function(pair){
     var el = document.getElementById(pair[0]), timer = null;
     el.addEventListener('scroll', function(){
-      markSel(el, wheelVal(el));
+      var v = wheelVal(el);
+      if(el._lastVal !== v){ el._lastVal = v; haptic(10); }
+      markSel(el, v);
       clearTimeout(timer);
-      timer = setTimeout(function(){ el.scrollTop = wheelVal(el) * TIME_ITEM_H; }, 90);
+      timer = setTimeout(function(){ el.scrollTop = v * TIME_ITEM_H; }, 90);
     });
     el.addEventListener('click', function(e){
       var it = e.target.closest('.tp-item'); if(!it) return;
+      haptic(10);
       el.scrollTo({top:(+it.dataset.v) * TIME_ITEM_H, behavior:'smooth'});
     });
   });
@@ -826,6 +833,7 @@ body{display:flex;align-items:center;justify-content:center}
   document.getElementById('tpConfirm').addEventListener('click', function(){
     var h = wheelVal(document.getElementById('tpHour'));
     var m = wheelVal(document.getElementById('tpMin'));
+    haptic(15);
     setTimeField(tpTarget, pad(h) + ':' + pad(m));
     closeTimePicker();
   });
