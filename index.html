@@ -165,7 +165,9 @@ body{display:flex;align-items:center;justify-content:center}
 .input-wrap{
   background:var(--card);border-radius:14px;height:52px;position:relative;cursor:pointer;
   display:flex;align-items:center;padding:0 16px;
+  transition:box-shadow .15s;
 }
+.input-wrap.active{box-shadow:inset 0 0 0 2px #111}
 .input-wrap input{
   position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;
   font-size:16px;border:0;background:transparent;
@@ -804,6 +806,8 @@ body{display:flex;align-items:center;justify-content:center}
   function openTimePicker(which){
     tpTarget = which;
     tpInitial = which === 'start' ? recStart : recEnd;
+    document.getElementById('startWrap').classList.toggle('active', which === 'start');
+    document.getElementById('endWrap').classList.toggle('active', which === 'end');
     var cur = tpInitial || (which === 'end' && recStart ? expectedEnd(recStart) : nowTime());
     var parts = cur.split(':');
     buildTimeCol(document.getElementById('tpHour'), 23, +parts[0]);
@@ -818,6 +822,8 @@ body{display:flex;align-items:center;justify-content:center}
   function closeTimePicker(){
     document.getElementById('timeOverlay').classList.remove('show');
     document.getElementById('timePicker').classList.remove('show');
+    document.getElementById('startWrap').classList.remove('active');
+    document.getElementById('endWrap').classList.remove('active');
   }
   document.getElementById('startWrap').addEventListener('click', function(){ openTimePicker('start'); });
   document.getElementById('endWrap').addEventListener('click', function(){ openTimePicker('end'); });
