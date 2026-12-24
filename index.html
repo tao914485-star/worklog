@@ -921,9 +921,17 @@ body{display:flex;align-items:center;justify-content:center}
     save(); closeSheet(); renderAll();
     toast(old ? '已更新记录' : '已保存记录');
 
-    // 手动修改时间后，同步上传到 Cloudflare KV，避免刷新时被云端旧时间覆盖
+    // 手动修改时间后，同步上传到 Cloudflare KV；被清空的字段同步删除云端记录
     if(date === todayStr() || start || end){
       pushCloudPunch(date, start, end);
+    }
+    if(old){
+      var clearedDates = {};
+      if(old.start && !start) clearedDates[old.date] = (clearedDates[old.date] || []).concat('start');
+      if(old.end && !end) clearedDates[old.date] = (clearedDates[old.date] || []).concat('end');
+      Object.keys(clearedDates).forEach(function(d){
+        clearedDates[d].forEach(function(f){ deleteCloudField(d, f); });
+      });
     }
   });
 
@@ -952,6 +960,9 @@ body{display:flex;align-items:center;justify-content:center}
       db.compLogs = (db.compLogs || []).filter(function(l){ return !(l.date === old.date && l.delta === oldDelta); });
     }
     save(); closeSheet(); renderAll(); toast('已删除记录');
+    // 删除整天记录时，同步删除云端 KV 中对应的上班/下班记录
+    deleteCloudField(old.date, 'start');
+    deleteCloudField(old.date, 'end');
   });
 
   // ---------- comp detail ----------
@@ -1141,6 +1152,7 @@ body{display:flex;align-items:center;justify-content:center}
   // ---------- Cloudflare Worker 云端打卡同步 ----------
   var CLOUD_CHECK_URL = 'https://litao-design.xyz/api/check';
   var CLOUD_PUNCH_URL = 'https://litao-design.xyz/api/punch';
+  var CLOUD_DELETE_URL = 'https://litao-design.xyz/api/delete';
   var CLOUD_TYPES = {
     start: ['上班', 'in', 'in_time'],
     end: ['下班', 'out', 'out_time']
@@ -1172,6 +1184,24 @@ body{display:flex;align-items:center;justify-content:center}
     lastManualSaveAt = Date.now();
   }
 
+  // 删除云端 KV 中某天某字段的记录（后端同时清理 in/in_time/out/out_time 旧 Key）
+  function deleteCloudPunch(date, type){
+    var opts = {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({date:date, type:type})
+    };
+    if(typeof AbortController !== 'undefined'){
+      var ctrl = new AbortController();
+      opts.signal = ctrl.signal;
+      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 8000);
+    }
+    return fetch(CLOUD_DELETE_URL, opts).catch(function(){});
+  }
+  function deleteCloudField(date, field){
+    deleteCloudPunch(date, field === 'start' ? '上班' : '下班');
+  }
+
   function cloudCheck(type, date){
     var url = CLOUD_CHECK_URL + '?date=' + encodeURIComponent(date) + '&type=' + encodeURIComponent(type);
     var opts = {method:'GET', cache:'no-store'};
@@ -1188,6 +1218,7 @@ body{display:flex;align-items:center;justify-content:center}
   }
 
   var CLOUD_SYNC_DAYS = 31; // 同步最近 31 天（约 1 个月，含今天）
+  var CLOUD_AUTHORITATIVE_DAYS = 7; // 最近 7 天以云端为准：云端不存在则清空本地对应字段
   var CLOUD_CONCURRENCY = 10; // 并发请求数，兼顾速度与稳定性
 
   function syncFromCloud(){
@@ -1213,7 +1244,10 @@ body{display:flex;align-items:center;justify-content:center}
       if(cursor >= queue.length) return Promise.resolve();
       var task = queue[cursor++];
       return cloudCheck(task.type, task.date).then(function(data){
-        if(data && data.exists && data.record && data.record.time){
+        if(!data) return; // 网络失败/超时视为未知，不做清空
+        if(!data.exists){
+          found[task.seq] = {date:task.date, field:task.field, absent:true, order:task.order};
+        } else if(data.record && data.record.time){
           var t = String(data.record.time).slice(0, 5);
           if(/^\d{1,2}:\d{2}$/.test(t)) found[task.seq] = {date:task.date, field:task.field, time:t, order:task.order};
         }
@@ -1230,43 +1264,58 @@ body{display:flex;align-items:center;justify-content:center}
       found.forEach(function(r){
         if(!r) return;
         var g = byDate[r.date] || (byDate[r.date] = {start:[], end:[]});
-        g[r.field].push({time:r.time, order:r.order});
+        g[r.field].push(r);
       });
 
       var changed = false;
       Object.keys(byDate).forEach(function(date){
+        var authoritative = dates.indexOf(date) < CLOUD_AUTHORITATIVE_DAYS;
         var g = byDate[date];
         // 规范键优先：上班 / 下班（与快捷指令、手动上传一致）；
         // 若规范键不存在，则在 in/in_time、out/out_time 中取时间最新的那个
-        var updates = {};
+        var updates = {}, clears = {};
         ['start','end'].forEach(function(field){
           var list = g[field];
           if(!list.length) return;
+          var vals = list.filter(function(x){ return x.time; });
+          if(!vals.length){
+            // 3 个别名均明确返回 exists:false → 云端确认已删除
+            if(authoritative && list.length === 3) clears[field] = true;
+            return;
+          }
           var canonicalIdx = field === 'start' ? 0 : 3;
           var chosen = null;
-          for(var i=0;i<list.length;i++){
-            if(list[i].order === canonicalIdx){ chosen = list[i]; break; }
+          for(var i=0;i<vals.length;i++){
+            if(vals[i].order === canonicalIdx){ chosen = vals[i]; break; }
           }
           if(!chosen){
-            chosen = list[0];
-            for(var j=1;j<list.length;j++) if(list[j].time > chosen.time) chosen = list[j];
+            chosen = vals[0];
+            for(var j=1;j<vals.length;j++) if(vals[j].time > chosen.time) chosen = vals[j];
           }
           updates[field] = chosen.time;
         });
-        if(!updates.start && !updates.end) return;
+        if(!updates.start && !updates.end && !clears.start && !clears.end) return;
 
         var rec = null;
         for(var k=0;k<db.records.length;k++){
           if(db.records[k].date === date){ rec = db.records[k]; break; }
         }
         if(!rec){
+          if(!updates.start && !updates.end) return; // 仅有清空指令且本地无记录，不新建
           rec = {id:'r_' + Date.now() + '_' + Math.floor(Math.random()*1000) + '_' + date,
                  date:date, start:'', end:'', status:'work', note:''};
           db.records.push(rec);
         }
-        // 只补齐缺失字段或未手动修改过的字段，本地手动修改优先
-        if(updates.start && !rec.startModAt && rec.start !== updates.start){ rec.start = updates.start; changed = true; }
-        if(updates.end && !rec.endModAt && rec.end !== updates.end){ rec.end = updates.end; changed = true; }
+        ['start','end'].forEach(function(field){
+          if(updates[field]){
+            // 最近 7 天以云端为准；更早日期只补齐缺失或未被手动修改过的字段
+            if(authoritative || !rec[field + 'ModAt']){
+              if(rec[field] !== updates[field]){ rec[field] = updates[field]; changed = true; }
+            }
+          } else if(clears[field]){
+            if(rec[field]){ rec[field] = ''; changed = true; }
+          }
+        });
       });
       if(changed){ save(); renderAll(); }
       return changed;
