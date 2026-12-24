@@ -919,20 +919,39 @@ body{display:flex;align-items:center;justify-content:center}
     // 同步调休变动日志（按日期 + 状态记录）
     updateCompLog(rec, old);
     save(); closeSheet(); renderAll();
-    toast(old ? '已更新记录' : '已保存记录');
+    var msg = old ? '已更新记录' : '已保存记录';
 
-    // 手动修改时间后，同步上传到 Cloudflare KV；被清空的字段同步删除云端记录
-    if(date === todayStr() || start || end){
-      pushCloudPunch(date, start, end);
-    }
-    if(old){
-      var clearedDates = {};
-      if(old.start && !start) clearedDates[old.date] = (clearedDates[old.date] || []).concat('start');
-      if(old.end && !end) clearedDates[old.date] = (clearedDates[old.date] || []).concat('end');
-      Object.keys(clearedDates).forEach(function(d){
-        clearedDates[d].forEach(function(f){ deleteCloudField(d, f); });
+    // 云端同步：只要上班/下班时间为空字符串，就必定先 POST /api/delete 删除对应 type；
+    // 全部删除与上传都 await 完成后，才提示保存成功，避免刷新时 fetch 被中断或拉回旧值
+    var cleared = [];
+    if(!start) cleared.push('start');
+    if(!end) cleared.push('end');
+    var delDates = [date];
+    if(old && old.date !== date) delDates.push(old.date);
+    queueCloudWrite(function(){
+      lastManualSaveAt = Date.now();
+      var jobs = [];
+      delDates.forEach(function(d){
+        cleared.forEach(function(f){ jobs.push(deleteCloudField(d, f)); });
       });
-    }
+      if(old && old.date !== date){
+        // 记录改到新日期，旧日期云端上下班记录全部清除
+        ['start','end'].forEach(function(f){
+          if(cleared.indexOf(f) < 0) jobs.push(deleteCloudField(old.date, f));
+        });
+      }
+      return Promise.all(jobs).then(function(){
+        if(date === todayStr() || start || end){
+          return pushCloudPunch(date, start, end);
+        }
+      }).then(function(){
+        lastManualSaveAt = Date.now();
+      });
+    }).then(function(){
+      toast(msg);
+    }).catch(function(){
+      toast('已保存到本地，云端同步失败');
+    });
   });
 
   function updateCompLog(rec, old){
@@ -959,10 +978,19 @@ body{display:flex;align-items:center;justify-content:center}
     if(oldDelta !== 0){
       db.compLogs = (db.compLogs || []).filter(function(l){ return !(l.date === old.date && l.delta === oldDelta); });
     }
-    save(); closeSheet(); renderAll(); toast('已删除记录');
-    // 删除整天记录时，同步删除云端 KV 中对应的上班/下班记录
-    deleteCloudField(old.date, 'start');
-    deleteCloudField(old.date, 'end');
+    save(); closeSheet(); renderAll();
+    // 删除整天记录时，await 云端 KV 中上班/下班记录全部删完后再提示
+    queueCloudWrite(function(){
+      lastManualSaveAt = Date.now();
+      return Promise.all([
+        deleteCloudField(old.date, 'start'),
+        deleteCloudField(old.date, 'end')
+      ]).then(function(){ lastManualSaveAt = Date.now(); });
+    }).then(function(){
+      toast('已删除记录');
+    }).catch(function(){
+      toast('已删除本地记录，云端同步失败');
+    });
   });
 
   // ---------- comp detail ----------
@@ -1159,6 +1187,30 @@ body{display:flex;align-items:center;justify-content:center}
   };
   var cloudSyncing = null;
   var lastManualSaveAt = 0;
+  var cloudWriteQueue = Promise.resolve(); // 云端写操作串行队列，保证先删后传、拉取不抢跑
+
+  function queueCloudWrite(fn){
+    var run = cloudWriteQueue.then(fn, fn);
+    cloudWriteQueue = run.catch(function(){});
+    return run;
+  }
+
+  function postCloud(url, body, timeoutMs){
+    var opts = {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    };
+    if(typeof AbortController !== 'undefined'){
+      var ctrl = new AbortController();
+      opts.signal = ctrl.signal;
+      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, timeoutMs || 8000);
+    }
+    return fetch(url, opts).then(function(res){
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json().catch(function(){ return {}; });
+    });
+  }
 
   // 手动保存时间后回写 Cloudflare KV（统一 type：上班 / 下班，time 补全 HH:mm:00）
   function pushCloudPunch(date, start, end){
@@ -1166,40 +1218,22 @@ body{display:flex;align-items:center;justify-content:center}
       {field:'start', type:'上班', time:start},
       {field:'end', type:'下班', time:end}
     ];
+    var jobs = [];
     pairs.forEach(function(p){
       if(!p.time) return;
       var time = /^\d{1,2}:\d{2}$/.test(p.time) ? p.time + ':00' : p.time;
-      var opts = {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({date:date, time:time, type:p.type})
-      };
-      if(typeof AbortController !== 'undefined'){
-        var ctrl = new AbortController();
-        opts.signal = ctrl.signal;
-        setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 8000);
-      }
-      fetch(CLOUD_PUNCH_URL, opts).catch(function(){});
+      jobs.push(postCloud(CLOUD_PUNCH_URL, {date:date, time:time, type:p.type}, 8000));
     });
     lastManualSaveAt = Date.now();
+    return Promise.all(jobs);
   }
 
   // 删除云端 KV 中某天某字段的记录（后端同时清理 in/in_time/out/out_time 旧 Key）
   function deleteCloudPunch(date, type){
-    var opts = {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({date:date, type:type})
-    };
-    if(typeof AbortController !== 'undefined'){
-      var ctrl = new AbortController();
-      opts.signal = ctrl.signal;
-      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 8000);
-    }
-    return fetch(CLOUD_DELETE_URL, opts).catch(function(){});
+    return postCloud(CLOUD_DELETE_URL, {date:date, type:type}, 8000);
   }
   function deleteCloudField(date, field){
-    deleteCloudPunch(date, field === 'start' ? '上班' : '下班');
+    return deleteCloudPunch(date, field === 'start' ? '上班' : '下班');
   }
 
   function cloudCheck(type, date){
@@ -1222,6 +1256,10 @@ body{display:flex;align-items:center;justify-content:center}
   var CLOUD_CONCURRENCY = 10; // 并发请求数，兼顾速度与稳定性
 
   function syncFromCloud(){
+    // 等所有云端写操作完成后再拉取，避免删除/上传还没落地就拉回旧数据
+    return cloudWriteQueue.then(doSyncFromCloud);
+  }
+  function doSyncFromCloud(){
     if(cloudSyncing) return cloudSyncing;
     var reqStart = Date.now();
     var dates = [];
