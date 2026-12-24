@@ -1185,7 +1185,8 @@ body{display:flex;align-items:center;justify-content:center}
     start: ['上班', 'in', 'in_time'],
     end: ['下班', 'out', 'out_time']
   };
-  var CLOUD_AUTHORITATIVE_DAYS = 7; // 最近 7 天以云端为准：云端数组里没有对应记录就清空本地对应时间
+  var CLOUD_SYNC_DAYS = 31; // 仅把最近 31 天的云端记录合并进本地（过滤 KV 里的历史测试脏数据）
+  var CLOUD_AUTHORITATIVE_DAYS = 7; // 最近 7 天以云端为准：云端 records 里没有对应记录就清空本地对应时间
   var cloudSyncing = null;
   var lastManualSaveAt = 0;
   var cloudWriteQueue = Promise.resolve(); // 云端写操作串行队列，保证先删后传、拉取不抢跑
@@ -1238,6 +1239,7 @@ body{display:flex;align-items:center;justify-content:center}
   }
 
   // 单次批量拉取全量云端打卡记录（替代原先上百次 GET /api/check）
+  // 兼容 { ok:true, records:[...] } 与直接数组两种返回格式
   function cloudList(){
     var opts = {method:'GET', cache:'no-store'};
     if(typeof AbortController !== 'undefined'){
@@ -1248,6 +1250,10 @@ body{display:flex;align-items:center;justify-content:center}
     return fetch(CLOUD_LIST_URL, opts).then(function(res){
       if(!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
+    }).then(function(data){
+      if(Array.isArray(data)) return data;
+      if(data && Array.isArray(data.records)) return data.records;
+      return null; // 返回格式异常视为未知，不做清空
     });
   }
 
@@ -1263,20 +1269,23 @@ body{display:flex;align-items:center;justify-content:center}
       // 若请求期间用户手动保存过时间，放弃这次较旧的云端结果
       if(lastManualSaveAt > reqStart) return false;
 
-      // 最近 7 天为权威期：云端数组里没有对应记录就清空本地对应时间
-      var authDates = {};
-      for(var d=0; d<CLOUD_AUTHORITATIVE_DAYS; d++){
+      // 最近 31 天可合并；其中最近 7 天为权威期：云端 records 里没有对应记录就清空本地对应时间
+      var recentDates = {}, authDates = {};
+      for(var d=0; d<CLOUD_SYNC_DAYS; d++){
         var day = new Date();
         day.setDate(day.getDate() - d);
-        authDates[ymd(day)] = true;
+        var ds = ymd(day);
+        recentDates[ds] = true;
+        if(d < CLOUD_AUTHORITATIVE_DAYS) authDates[ds] = true;
       }
 
-      // 按日期归并云端全量记录；规范键 上班/下班 优先，别名取时间最新
+      // 按日期归并云端记录；上班/in/in_time → start，下班/out/out_time → end
+      // 规范键 上班/下班 优先，别名取时间最新
       var byDate = {};
       list.forEach(function(item){
         if(!item || typeof item !== 'object') return;
         var date = String(item.date || '').slice(0, 10);
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        if(!recentDates[date]) return;
         var type = String(item.type || '');
         var field = null, order = -1;
         var si = CLOUD_TYPES.start.indexOf(type);
@@ -1302,7 +1311,7 @@ body{display:flex;align-items:center;justify-content:center}
         ['start','end'].forEach(function(field){
           var vals = g[field];
           if(!vals.length){
-            // 权威期内云端数组没有该字段记录 → 云端确认已删除
+            // 权威期内云端 records 没有该字段记录 → 云端确认已删除
             if(authoritative) clears[field] = true;
             return;
           }
