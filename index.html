@@ -1179,7 +1179,7 @@ body{display:flex;align-items:center;justify-content:center}
     if(typeof AbortController !== 'undefined'){
       ctrl = new AbortController();
       opts.signal = ctrl.signal;
-      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 8000);
+      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 6000);
     }
     return fetch(url, opts).then(function(res){
       if(!res.ok) throw new Error('HTTP ' + res.status);
@@ -1187,8 +1187,8 @@ body{display:flex;align-items:center;justify-content:center}
     });
   }
 
-  var CLOUD_SYNC_DAYS = 7; // 同步最近 7 天（含今天）
-  var CLOUD_CONCURRENCY = 6; // 并发请求数，避免一次性打满 42 个请求
+  var CLOUD_SYNC_DAYS = 31; // 同步最近 31 天（约 1 个月，含今天）
+  var CLOUD_CONCURRENCY = 10; // 并发请求数，兼顾速度与稳定性
 
   function syncFromCloud(){
     if(cloudSyncing) return cloudSyncing;
