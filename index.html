@@ -168,13 +168,24 @@ body{display:flex;align-items:center;justify-content:center}
   display:flex;align-items:center;padding:0 16px;
   transition:box-shadow .15s;
 }
-.input-wrap.active{box-shadow:inset 0 0 0 2px #111}
-.input-wrap input{
+.input-wrap.active,.input-wrap:focus-within{box-shadow:inset 0 0 0 2px #111}
+.input-wrap input[type="date"]{
   position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;
   font-size:16px;border:0;background:transparent;
 }
 .input-display{font-size:16px;color:var(--text);pointer-events:none;font-variant-numeric:tabular-nums}
 .input-display.placeholder{color:#a3a3a8}
+/* 原生时间输入：点击直接唤起 iOS 系统滚轮（自带 Taptic 震动与惯性滚动） */
+.input-wrap input[type="time"]{
+  position:relative;width:100%;height:100%;padding:0;border:0;outline:none;background:transparent;
+  font-family:inherit;font-size:20px;font-weight:650;color:var(--text);text-align:center;
+  font-variant-numeric:tabular-nums;letter-spacing:.3px;cursor:pointer;
+}
+.input-wrap input[type="time"]::-webkit-calendar-picker-indicator{opacity:0;width:1px;height:1px;margin:0;padding:0}
+.time-quick{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin:-4px 0 18px;min-height:44px}
+.time-quick-target{font-size:12px;color:var(--sub);white-space:nowrap}
+.time-quick button{border:0;background:var(--card);color:var(--blue);border-radius:18px;padding:11px 18px;font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap}
+.time-quick button:active{background:#e6e6ea}
 .text-input{
   width:100%;height:52px;border:0;outline:none;background:var(--card);border-radius:14px;
   padding:0 16px;font-size:16px;font-family:inherit;color:var(--text);
@@ -261,40 +272,6 @@ body{display:flex;align-items:center;justify-content:center}
 }
 .menu-item:active{background:#e8e8ec}
 .menu-item .hint{font-size:12px;color:var(--sub)}
-/* time wheel picker */
-.time-overlay{position:absolute;inset:0;background:rgba(0,0,0,.14);opacity:0;pointer-events:none;transition:opacity .22s;z-index:48}
-.time-overlay.show{opacity:1;pointer-events:auto}
-.time-picker{
-  position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;
-  z-index:50;transform:translateY(105%);transition:transform .3s cubic-bezier(.22,.8,.25,1);
-  padding:14px 24px 28px;box-shadow:0 -8px 30px rgba(0,0,0,.08);
-}
-.time-picker.show{transform:translateY(0)}
-.tp-caret{
-  position:absolute;top:-7px;width:14px;height:14px;background:#fff;
-  transform:rotate(45deg);border-radius:2px 0 0 0;
-  border-top:1px solid rgba(0,0,0,.15);border-left:1px solid rgba(0,0,0,.15);
-  pointer-events:none;
-}
-.tp-quick{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;min-height:44px}
-.tp-quick button{border:0;background:var(--card);color:var(--blue);border-radius:18px;padding:11px 18px;font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap}
-.tp-quick button:active{background:#e6e6ea}
-.tp-wheel{position:relative;height:200px;display:flex;justify-content:center;gap:6px;overflow:hidden}
-.tp-highlight{position:absolute;left:8px;right:8px;top:80px;height:40px;border-radius:11px;background:#f2f2f5;pointer-events:none}
-.tp-highlight.tick{animation:tpTick .12s ease-out}
-@keyframes tpTick{0%{background:#e2e2ea;transform:scaleX(1.02)}100%{background:#f2f2f5;transform:scaleX(1)}}
-.tp-col{position:relative;width:86px;height:200px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;z-index:1;-webkit-overflow-scrolling:touch}
-.tp-col::-webkit-scrollbar{display:none}
-.tp-pad{height:80px}
-.tp-item{height:40px;line-height:40px;text-align:center;font-size:21px;color:#b4b4ba;scroll-snap-align:center;font-variant-numeric:tabular-nums;cursor:pointer}
-.tp-item.sel{color:#111;font-size:24px;font-weight:650}
-.tp-actions{display:flex;align-items:center;justify-content:space-between;padding:14px 10px 0}
-.tp-reset{border:0;background:var(--card);color:#333;border-radius:22px;padding:10px 20px;font-size:14px;font-family:inherit;cursor:pointer}
-.tp-reset:active{background:#e6e6ea}
-.tp-ok{width:46px;height:46px;border:0;border-radius:50%;background:var(--blue);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,122,255,.3)}
-.tp-ok:active{opacity:.85}
-/* iOS 17.4+ 触感反馈开关：视觉隐藏但不能用 display:none，否则不触发原生触感 */
-.haptic-switch{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;margin:0;pointer-events:none;z-index:-1}
 /* toast */
 .toast{
   position:absolute;left:50%;bottom:110px;transform:translate(-50%,10px);
@@ -361,13 +338,19 @@ body{display:flex;align-items:center;justify-content:center}
     </div>
     <div class="two-col">
       <div class="field">
-        <label class="field-label">上班时间</label>
-        <div class="input-wrap" id="startWrap"><span class="input-display placeholder" id="startDisplay">点击选择</span></div>
+        <label class="field-label" for="inputStart">上班时间</label>
+        <div class="input-wrap" id="startWrap"><input type="time" id="inputStart" aria-label="上班时间"></div>
       </div>
       <div class="field">
-        <label class="field-label label-row">下班时间 <span class="eta" id="etaHint" style="display:none">预计 --:--</span></label>
-        <div class="input-wrap" id="endWrap"><span class="input-display placeholder" id="endDisplay">点击选择</span></div>
+        <label class="field-label label-row" for="inputEnd">下班时间 <span class="eta" id="etaHint" style="display:none">预计 --:--</span></label>
+        <div class="input-wrap" id="endWrap"><input type="time" id="inputEnd" aria-label="下班时间"></div>
       </div>
+    </div>
+    <div class="time-quick" id="timeQuick">
+      <span class="time-quick-target" id="timeQuickTarget">上班</span>
+      <button type="button" data-act="now">现在</button>
+      <button type="button" data-act="eta">预计 19:30</button>
+      <button type="button" data-act="clear">清空</button>
     </div>
     <div class="field">
       <label class="field-label">状态</label>
@@ -439,26 +422,6 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="menu-item" id="btnOpenComp"><span>调休详情</span><span class="hint">查看调休变动</span></div>
     <input type="file" id="fileImport" accept="application/json,.json" style="display:none">
   </div>
-
-  <!-- 自定义时间滚轮选择器 -->
-  <div class="time-overlay" id="timeOverlay"></div>
-  <div class="time-picker" id="timePicker">
-    <div class="tp-caret" id="tpCaret"></div>
-    <div class="tp-quick" id="tpQuick"></div>
-    <div class="tp-wheel">
-      <div class="tp-highlight" id="tpHighlight"></div>
-      <div class="tp-col" id="tpHour"></div>
-      <div class="tp-col" id="tpMin"></div>
-    </div>
-    <div class="tp-actions">
-      <button class="tp-reset" id="tpReset">还原</button>
-      <button class="tp-ok" id="tpConfirm" aria-label="确认">✓</button>
-    </div>
-  </div>
-
-  <!-- iOS 17.4+ 触感反馈：由 label.click() 切换原生 switch 触发系统触感 -->
-  <input type="checkbox" switch id="hapticSwitch" class="haptic-switch" aria-hidden="true">
-  <label for="hapticSwitch" id="hapticLabel" class="haptic-switch" aria-hidden="true"></label>
 
   <div class="toast" id="toast"></div>
 </div>
@@ -738,9 +701,7 @@ body{display:flex;align-items:center;justify-content:center}
     b.addEventListener('click', function(){ closeSheet(); });
   });
   document.addEventListener('keydown', function(e){
-    if(e.key !== 'Escape') return;
-    if(document.getElementById('timePicker').classList.contains('show')) closeTimePicker();
-    else closeSheet();
+    if(e.key === 'Escape') closeSheet();
   });
 
   // ---------- record editor ----------
@@ -760,11 +721,17 @@ body{display:flex;align-items:center;justify-content:center}
   }
   var datePicker = bindPicker('dateWrap','inputDate','dateDisplay');
 
+  // 原生时间选择器：点击 <input type="time"> 直接唤起 iOS 系统滚轮（自带 Taptic 震动、惯性滚动与音效）
+  var timeTarget = 'start'; // 快捷按钮作用的目标字段，随聚焦的输入框切换
+  function setTimeTarget(which){
+    timeTarget = which;
+    document.getElementById('startWrap').classList.toggle('active', which === 'start');
+    document.getElementById('endWrap').classList.toggle('active', which === 'end');
+    document.getElementById('timeQuickTarget').textContent = which === 'start' ? '上班' : '下班';
+  }
   function setTimeField(which, value){
     if(which === 'start') recStart = value; else recEnd = value;
-    var disp = document.getElementById(which === 'start' ? 'startDisplay' : 'endDisplay');
-    disp.textContent = value || '点击选择';
-    disp.classList.toggle('placeholder', !value);
+    document.getElementById(which === 'start' ? 'inputStart' : 'inputEnd').value = value || '';
     var eta = document.getElementById('etaHint');
     if(recStart){
       eta.textContent = '预计 ' + expectedEnd(recStart);
@@ -772,149 +739,30 @@ body{display:flex;align-items:center;justify-content:center}
     } else {
       eta.style.display = 'none';
     }
+    var etaBtn = document.querySelector('#timeQuick [data-act="eta"]');
+    if(etaBtn) etaBtn.textContent = '预计 ' + (expectedEnd(recStart) || '19:30');
   }
   function nowTime(){
     var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
-
-  // 自定义时间滚轮
-  var TIME_ITEM_H = 40, tpTarget = 'end', tpInitial = '';
-  // iOS Safari 禁止网页调用震动（navigator.vibrate 不存在，隐藏 switch 的程序化 click 也不会触发 Taptic），
-  // 因此用 Web Audio 短促 "咔哒" 声 + 选中条脉冲作为可感知的跨格反馈
-  var audioCtx = null;
-  function unlockAudio(){
-    try{
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if(!AC) return;
-      if(!audioCtx) audioCtx = new AC();
-      if(audioCtx.state === 'suspended') audioCtx.resume();
-    }catch(e){}
-  }
-  function playTick(){
-    try{
-      if(!audioCtx || audioCtx.state !== 'running') return;
-      var t = audioCtx.currentTime;
-      var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1500, t);
-      osc.frequency.exponentialRampToValueAtTime(600, t + 0.012);
-      gain.gain.setValueAtTime(0.06, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(t); osc.stop(t + 0.02);
-    }catch(e){}
-  }
-  function pulseHighlight(){
-    try{
-      var el = document.getElementById('tpHighlight');
-      if(!el) return;
-      el.classList.remove('tick');
-      void el.offsetWidth;
-      el.classList.add('tick');
-    }catch(e){}
-  }
-  function haptic(ms){
-    try{
-      // iOS 原生 App：走 WKWebView 桥接调用 Taptic Engine
-      if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.worklogHaptic){
-        window.webkit.messageHandlers.worklogHaptic.postMessage(ms >= 15 ? 'medium' : 'light');
-        return;
-      }
-      // 安卓 / 支持 Vibration API 的浏览器
-      if(navigator.vibrate){
-        navigator.vibrate(8);
-        return;
-      }
-      // iOS Safari：音效 + 视觉脉冲模拟滚轮手感；保留隐藏 switch 尝试
-      playTick();
-      pulseHighlight();
-      var lbl = document.getElementById('hapticLabel');
-      if(lbl) lbl.click();
-    }catch(e){}
-  }
-  function buildTimeCol(el, max, val){
-    var html = '<div class="tp-pad"></div>';
-    for(var i=0;i<=max;i++) html += '<div class="tp-item'+(i === val ? ' sel' : '')+'" data-v="'+i+'">'+pad(i)+'</div>';
-    html += '<div class="tp-pad"></div>';
-    el.innerHTML = html;
-    el.scrollTop = val * TIME_ITEM_H;
-    el._lastVal = val;
-  }
-  function wheelVal(el){
-    var max = el.id === 'tpHour' ? 23 : 59;
-    return Math.max(0, Math.min(max, Math.round(el.scrollTop / TIME_ITEM_H)));
-  }
-  function markSel(el, val){
-    el.querySelectorAll('.tp-item').forEach(function(n){ n.classList.toggle('sel', (+n.dataset.v) === val); });
-  }
-  [['tpHour',23],['tpMin',59]].forEach(function(pair){
-    var el = document.getElementById(pair[0]), timer = null;
-    el.addEventListener('scroll', function(){
-      // 跨格震动：当前选中索引 idx = Math.round(scrollTop / itemHeight)，跨格时触发一次
-      var idx = Math.max(0, Math.min(pair[1], Math.round(el.scrollTop / TIME_ITEM_H)));
-      if(idx !== el._lastVal){ el._lastVal = idx; haptic(8); }
-      markSel(el, idx);
-      clearTimeout(timer);
-      timer = setTimeout(function(){ el.scrollTop = idx * TIME_ITEM_H; }, 90);
-    });
-    el.addEventListener('click', function(e){
-      var it = e.target.closest('.tp-item'); if(!it) return;
-      haptic(10);
-      el.scrollTo({top:(+it.dataset.v) * TIME_ITEM_H, behavior:'smooth'});
-    });
+  [['start','inputStart'],['end','inputEnd']].forEach(function(pair){
+    var which = pair[0], input = document.getElementById(pair[1]);
+    input.addEventListener('focus', function(){ setTimeTarget(which); });
+    input.addEventListener('click', function(){ setTimeTarget(which); });
+    input.addEventListener('input', function(){ setTimeField(which, input.value); });
+    input.addEventListener('change', function(){ setTimeField(which, input.value); });
   });
-  function openTimePicker(which){
-    unlockAudio(); // 在用户点击手势里解锁 Web Audio，供后续跨格播放咔哒声
-    tpTarget = which;
-    tpInitial = which === 'start' ? recStart : recEnd;
-    var activeWrap = document.getElementById(which === 'start' ? 'startWrap' : 'endWrap');
-    document.getElementById('startWrap').classList.toggle('active', which === 'start');
-    document.getElementById('endWrap').classList.toggle('active', which === 'end');
-    var wr = activeWrap.getBoundingClientRect(), pr = document.getElementById('timePicker').getBoundingClientRect();
-    document.getElementById('tpCaret').style.left = (wr.left + wr.width / 2 - pr.left - 7) + 'px';
-    var cur = tpInitial || nowTime();
-    var parts = cur.split(':');
-    buildTimeCol(document.getElementById('tpHour'), 23, +parts[0]);
-    buildTimeCol(document.getElementById('tpMin'), 59, +parts[1]);
-    var quick = ['<button data-act="now">现在</button>'];
-    if(which === 'end' && recStart) quick.push('<button data-act="eta">预计 ' + expectedEnd(recStart) + '</button>');
-    if(tpInitial) quick.push('<button data-act="clear">清空</button>');
-    document.getElementById('tpQuick').innerHTML = quick.join('');
-    document.getElementById('timeOverlay').classList.add('show');
-    document.getElementById('timePicker').classList.add('show');
-  }
-  function closeTimePicker(){
-    document.getElementById('timeOverlay').classList.remove('show');
-    document.getElementById('timePicker').classList.remove('show');
-    document.getElementById('startWrap').classList.remove('active');
-    document.getElementById('endWrap').classList.remove('active');
-  }
-  document.getElementById('startWrap').addEventListener('click', function(){ openTimePicker('start'); });
-  document.getElementById('endWrap').addEventListener('click', function(){ openTimePicker('end'); });
   document.getElementById('etaHint').addEventListener('click', function(e){
     e.stopPropagation();
     if(recStart) setTimeField('end', expectedEnd(recStart));
   });
-  document.getElementById('tpQuick').addEventListener('click', function(e){
+  document.getElementById('timeQuick').addEventListener('click', function(e){
     var b = e.target.closest('[data-act]'); if(!b) return;
     var act = b.dataset.act;
-    if(act === 'now') setTimeField(tpTarget, nowTime());
-    else if(act === 'eta') setTimeField(tpTarget, expectedEnd(recStart));
-    else if(act === 'clear') setTimeField(tpTarget, '');
-    closeTimePicker();
+    if(act === 'now') setTimeField(timeTarget, nowTime());
+    else if(act === 'eta') setTimeField(timeTarget, expectedEnd(recStart) || '19:30');
+    else if(act === 'clear') setTimeField(timeTarget, '');
   });
-  document.getElementById('tpReset').addEventListener('click', function(){
-    setTimeField(tpTarget, tpInitial);
-    closeTimePicker();
-  });
-  document.getElementById('tpConfirm').addEventListener('click', function(){
-    var h = wheelVal(document.getElementById('tpHour'));
-    var m = wheelVal(document.getElementById('tpMin'));
-    haptic(15);
-    setTimeField(tpTarget, pad(h) + ':' + pad(m));
-    closeTimePicker();
-  });
-  document.getElementById('timeOverlay').addEventListener('click', closeTimePicker);
 
   function renderRecordStatuses(){
     document.getElementById('recordStatuses').innerHTML = db.states.map(function(s){
@@ -941,6 +789,7 @@ body{display:flex;align-items:center;justify-content:center}
     datePicker.disp.classList.remove('placeholder');
     setTimeField('start', rec ? (rec.start || '') : '');
     setTimeField('end', rec ? (rec.end || '') : '');
+    setTimeTarget('start');
     selectedStatus = rec ? rec.status : (db.states[0] ? db.states[0].id : 'work');
     document.getElementById('inputNote').value = rec ? (rec.note || '') : '';
     document.getElementById('btnDeleteRecord').style.display = rec ? 'block' : 'none';
