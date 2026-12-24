@@ -281,6 +281,8 @@ body{display:flex;align-items:center;justify-content:center}
 .tp-quick button:active{background:#e6e6ea}
 .tp-wheel{position:relative;height:200px;display:flex;justify-content:center;gap:6px;overflow:hidden}
 .tp-highlight{position:absolute;left:8px;right:8px;top:80px;height:40px;border-radius:11px;background:#f2f2f5;pointer-events:none}
+.tp-highlight.tick{animation:tpTick .12s ease-out}
+@keyframes tpTick{0%{background:#e2e2ea;transform:scaleX(1.02)}100%{background:#f2f2f5;transform:scaleX(1)}}
 .tp-col{position:relative;width:86px;height:200px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;z-index:1;-webkit-overflow-scrolling:touch}
 .tp-col::-webkit-scrollbar{display:none}
 .tp-pad{height:80px}
@@ -444,7 +446,7 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="tp-caret" id="tpCaret"></div>
     <div class="tp-quick" id="tpQuick"></div>
     <div class="tp-wheel">
-      <div class="tp-highlight"></div>
+      <div class="tp-highlight" id="tpHighlight"></div>
       <div class="tp-col" id="tpHour"></div>
       <div class="tp-col" id="tpMin"></div>
     </div>
@@ -777,6 +779,40 @@ body{display:flex;align-items:center;justify-content:center}
 
   // 自定义时间滚轮
   var TIME_ITEM_H = 40, tpTarget = 'end', tpInitial = '';
+  // iOS Safari 禁止网页调用震动（navigator.vibrate 不存在，隐藏 switch 的程序化 click 也不会触发 Taptic），
+  // 因此用 Web Audio 短促 "咔哒" 声 + 选中条脉冲作为可感知的跨格反馈
+  var audioCtx = null;
+  function unlockAudio(){
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      if(!audioCtx) audioCtx = new AC();
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+    }catch(e){}
+  }
+  function playTick(){
+    try{
+      if(!audioCtx || audioCtx.state !== 'running') return;
+      var t = audioCtx.currentTime;
+      var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1500, t);
+      osc.frequency.exponentialRampToValueAtTime(600, t + 0.012);
+      gain.gain.setValueAtTime(0.06, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.02);
+    }catch(e){}
+  }
+  function pulseHighlight(){
+    try{
+      var el = document.getElementById('tpHighlight');
+      if(!el) return;
+      el.classList.remove('tick');
+      void el.offsetWidth;
+      el.classList.add('tick');
+    }catch(e){}
+  }
   function haptic(ms){
     try{
       // iOS 原生 App：走 WKWebView 桥接调用 Taptic Engine
@@ -789,7 +825,9 @@ body{display:flex;align-items:center;justify-content:center}
         navigator.vibrate(8);
         return;
       }
-      // iOS 17.4+ Safari：切换隐藏的原生 switch 触发系统触感反馈
+      // iOS Safari：音效 + 视觉脉冲模拟滚轮手感；保留隐藏 switch 尝试
+      playTick();
+      pulseHighlight();
       var lbl = document.getElementById('hapticLabel');
       if(lbl) lbl.click();
     }catch(e){}
@@ -826,6 +864,7 @@ body{display:flex;align-items:center;justify-content:center}
     });
   });
   function openTimePicker(which){
+    unlockAudio(); // 在用户点击手势里解锁 Web Audio，供后续跨格播放咔哒声
     tpTarget = which;
     tpInitial = which === 'start' ? recStart : recEnd;
     var activeWrap = document.getElementById(which === 'start' ? 'startWrap' : 'endWrap');
