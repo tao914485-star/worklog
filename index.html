@@ -1178,13 +1178,14 @@ body{display:flex;align-items:center;justify-content:center}
   });
 
   // ---------- Cloudflare Worker 云端打卡同步 ----------
-  var CLOUD_CHECK_URL = 'https://litao-design.xyz/api/check';
+  var CLOUD_LIST_URL = 'https://litao-design.xyz/api/list';
   var CLOUD_PUNCH_URL = 'https://litao-design.xyz/api/punch';
   var CLOUD_DELETE_URL = 'https://litao-design.xyz/api/delete';
   var CLOUD_TYPES = {
     start: ['上班', 'in', 'in_time'],
     end: ['下班', 'out', 'out_time']
   };
+  var CLOUD_AUTHORITATIVE_DAYS = 7; // 最近 7 天以云端为准：云端数组里没有对应记录就清空本地对应时间
   var cloudSyncing = null;
   var lastManualSaveAt = 0;
   var cloudWriteQueue = Promise.resolve(); // 云端写操作串行队列，保证先删后传、拉取不抢跑
@@ -1236,24 +1237,19 @@ body{display:flex;align-items:center;justify-content:center}
     return deleteCloudPunch(date, field === 'start' ? '上班' : '下班');
   }
 
-  function cloudCheck(type, date){
-    var url = CLOUD_CHECK_URL + '?date=' + encodeURIComponent(date) + '&type=' + encodeURIComponent(type);
+  // 单次批量拉取全量云端打卡记录（替代原先上百次 GET /api/check）
+  function cloudList(){
     var opts = {method:'GET', cache:'no-store'};
-    var ctrl = null;
     if(typeof AbortController !== 'undefined'){
-      ctrl = new AbortController();
+      var ctrl = new AbortController();
       opts.signal = ctrl.signal;
-      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 6000);
+      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 8000);
     }
-    return fetch(url, opts).then(function(res){
+    return fetch(CLOUD_LIST_URL, opts).then(function(res){
       if(!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
     });
   }
-
-  var CLOUD_SYNC_DAYS = 31; // 同步最近 31 天（约 1 个月，含今天）
-  var CLOUD_AUTHORITATIVE_DAYS = 7; // 最近 7 天以云端为准：云端不存在则清空本地对应字段
-  var CLOUD_CONCURRENCY = 10; // 并发请求数，兼顾速度与稳定性
 
   function syncFromCloud(){
     // 等所有云端写操作完成后再拉取，避免删除/上传还没落地就拉回旧数据
@@ -1262,63 +1258,52 @@ body{display:flex;align-items:center;justify-content:center}
   function doSyncFromCloud(){
     if(cloudSyncing) return cloudSyncing;
     var reqStart = Date.now();
-    var dates = [];
-    for(var d=0; d<CLOUD_SYNC_DAYS; d++){
-      var day = new Date();
-      day.setDate(day.getDate() - d);
-      dates.push(ymd(day));
-    }
-    var queue = [];
-    dates.forEach(function(date){
-      Object.keys(CLOUD_TYPES).forEach(function(field){
-        CLOUD_TYPES[field].forEach(function(type, order){
-          queue.push({seq:queue.length, date:date, field:field, type:type, order:order});
-        });
-      });
-    });
-    var found = new Array(queue.length);
-    var cursor = 0;
-    function worker(){
-      if(cursor >= queue.length) return Promise.resolve();
-      var task = queue[cursor++];
-      return cloudCheck(task.type, task.date).then(function(data){
-        if(!data) return; // 网络失败/超时视为未知，不做清空
-        if(!data.exists){
-          found[task.seq] = {date:task.date, field:task.field, absent:true, order:task.order};
-        } else if(data.record && data.record.time){
-          var t = String(data.record.time).slice(0, 5);
-          if(/^\d{1,2}:\d{2}$/.test(t)) found[task.seq] = {date:task.date, field:task.field, time:t, order:task.order};
-        }
-      }).catch(function(){}).then(worker);
-    }
-    var workers = [];
-    for(var w=0; w<Math.min(CLOUD_CONCURRENCY, queue.length); w++) workers.push(worker());
-
-    cloudSyncing = Promise.all(workers).then(function(){
+    cloudSyncing = cloudList().then(function(list){
+      if(!Array.isArray(list)) return false; // 接口未部署或返回异常，视为未知，不做清空
       // 若请求期间用户手动保存过时间，放弃这次较旧的云端结果
       if(lastManualSaveAt > reqStart) return false;
 
+      // 最近 7 天为权威期：云端数组里没有对应记录就清空本地对应时间
+      var authDates = {};
+      for(var d=0; d<CLOUD_AUTHORITATIVE_DAYS; d++){
+        var day = new Date();
+        day.setDate(day.getDate() - d);
+        authDates[ymd(day)] = true;
+      }
+
+      // 按日期归并云端全量记录；规范键 上班/下班 优先，别名取时间最新
       var byDate = {};
-      found.forEach(function(r){
-        if(!r) return;
-        var g = byDate[r.date] || (byDate[r.date] = {start:[], end:[]});
-        g[r.field].push(r);
+      list.forEach(function(item){
+        if(!item || typeof item !== 'object') return;
+        var date = String(item.date || '').slice(0, 10);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        var type = String(item.type || '');
+        var field = null, order = -1;
+        var si = CLOUD_TYPES.start.indexOf(type);
+        var ei = CLOUD_TYPES.end.indexOf(type);
+        if(si >= 0){ field = 'start'; order = si; }
+        else if(ei >= 0){ field = 'end'; order = ei; }
+        else return;
+        var t = String(item.time || '').slice(0, 5);
+        if(!/^\d{1,2}:\d{2}$/.test(t)) return;
+        var g = byDate[date] || (byDate[date] = {start:[], end:[]});
+        g[field].push({date:date, field:field, time:t, order:order});
       });
 
+      var allDates = {};
+      Object.keys(byDate).forEach(function(d){ allDates[d] = true; });
+      Object.keys(authDates).forEach(function(d){ allDates[d] = true; });
+
       var changed = false;
-      Object.keys(byDate).forEach(function(date){
-        var authoritative = dates.indexOf(date) < CLOUD_AUTHORITATIVE_DAYS;
-        var g = byDate[date];
-        // 规范键优先：上班 / 下班（与快捷指令、手动上传一致）；
-        // 若规范键不存在，则在 in/in_time、out/out_time 中取时间最新的那个
+      Object.keys(allDates).forEach(function(date){
+        var authoritative = !!authDates[date];
+        var g = byDate[date] || {start:[], end:[]};
         var updates = {}, clears = {};
         ['start','end'].forEach(function(field){
-          var list = g[field];
-          if(!list.length) return;
-          var vals = list.filter(function(x){ return x.time; });
+          var vals = g[field];
           if(!vals.length){
-            // 3 个别名均明确返回 exists:false → 云端确认已删除
-            if(authoritative && list.length === 3) clears[field] = true;
+            // 权威期内云端数组没有该字段记录 → 云端确认已删除
+            if(authoritative) clears[field] = true;
             return;
           }
           var canonicalIdx = field === 'start' ? 0 : 3;
@@ -1357,6 +1342,8 @@ body{display:flex;align-items:center;justify-content:center}
       });
       if(changed){ save(); renderAll(); }
       return changed;
+    }).catch(function(){
+      return false; // 网络失败时静默，不清空本地数据
     }).then(function(changed){
       cloudSyncing = null;
       return changed;
