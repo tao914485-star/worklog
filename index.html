@@ -291,6 +291,8 @@ body{display:flex;align-items:center;justify-content:center}
 .tp-reset:active{background:#e6e6ea}
 .tp-ok{width:46px;height:46px;border:0;border-radius:50%;background:var(--blue);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,122,255,.3)}
 .tp-ok:active{opacity:.85}
+/* iOS 17.4+ 触感反馈开关：视觉隐藏但不能用 display:none，否则不触发原生触感 */
+.haptic-switch{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;margin:0;pointer-events:none;z-index:-1}
 /* toast */
 .toast{
   position:absolute;left:50%;bottom:110px;transform:translate(-50%,10px);
@@ -454,6 +456,10 @@ body{display:flex;align-items:center;justify-content:center}
       <button class="tp-ok" id="tpConfirm" aria-label="确认">✓</button>
     </div>
   </div>
+
+  <!-- iOS 17.4+ 触感反馈：由 label.click() 切换原生 switch 触发系统触感 -->
+  <input type="checkbox" switch id="hapticSwitch" class="haptic-switch" aria-hidden="true">
+  <label for="hapticSwitch" id="hapticLabel" class="haptic-switch" aria-hidden="true"></label>
 
   <div class="toast" id="toast"></div>
 </div>
@@ -776,11 +782,19 @@ body{display:flex;align-items:center;justify-content:center}
   var TIME_ITEM_H = 40, tpTarget = 'end', tpInitial = '';
   function haptic(ms){
     try{
+      // iOS 原生 App：走 WKWebView 桥接调用 Taptic Engine
       if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.worklogHaptic){
         window.webkit.messageHandlers.worklogHaptic.postMessage(ms >= 15 ? 'medium' : 'light');
         return;
       }
-      if(navigator.vibrate) navigator.vibrate(ms || 10);
+      // 安卓 / 支持 Vibration API 的浏览器
+      if(navigator.vibrate){
+        navigator.vibrate(8);
+        return;
+      }
+      // iOS 17.4+ Safari：切换隐藏的原生 switch 触发系统触感反馈
+      var lbl = document.getElementById('hapticLabel');
+      if(lbl) lbl.click();
     }catch(e){}
   }
   function buildTimeCol(el, max, val){
@@ -801,11 +815,12 @@ body{display:flex;align-items:center;justify-content:center}
   [['tpHour',23],['tpMin',59]].forEach(function(pair){
     var el = document.getElementById(pair[0]), timer = null;
     el.addEventListener('scroll', function(){
-      var v = wheelVal(el);
-      if(el._lastVal !== v){ el._lastVal = v; haptic(10); }
-      markSel(el, v);
+      // 跨格震动：当前选中索引 idx = Math.round(scrollTop / itemHeight)，跨格时触发一次
+      var idx = Math.max(0, Math.min(pair[1], Math.round(el.scrollTop / TIME_ITEM_H)));
+      if(idx !== el._lastVal){ el._lastVal = idx; haptic(8); }
+      markSel(el, idx);
       clearTimeout(timer);
-      timer = setTimeout(function(){ el.scrollTop = v * TIME_ITEM_H; }, 90);
+      timer = setTimeout(function(){ el.scrollTop = idx * TIME_ITEM_H; }, 90);
     });
     el.addEventListener('click', function(e){
       var it = e.target.closest('.tp-item'); if(!it) return;
