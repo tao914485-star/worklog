@@ -923,7 +923,7 @@ body{display:flex;align-items:center;justify-content:center}
 
     // 手动修改时间后，同步上传到 Cloudflare KV，避免刷新时被云端旧时间覆盖
     if(date === todayStr() || start || end){
-      pushCloudPunch(date, start, end, old);
+      pushCloudPunch(date, start, end);
     }
   });
 
@@ -1148,14 +1148,14 @@ body{display:flex;align-items:center;justify-content:center}
   var cloudSyncing = null;
   var lastManualSaveAt = 0;
 
-  // 手动保存时间后回写 Cloudflare KV（上班 / 下班）
-  function pushCloudPunch(date, start, end, old){
+  // 手动保存时间后回写 Cloudflare KV（统一 type：上班 / 下班，time 补全 HH:mm:00）
+  function pushCloudPunch(date, start, end){
     var pairs = [
-      {field:'start', type:'上班', time:start, prev:old ? old.start : ''},
-      {field:'end', type:'下班', time:end, prev:old ? old.end : ''}
+      {field:'start', type:'上班', time:start},
+      {field:'end', type:'下班', time:end}
     ];
     pairs.forEach(function(p){
-      if(!p.time || p.time === p.prev) return;
+      if(!p.time) return;
       var time = /^\d{1,2}:\d{2}$/.test(p.time) ? p.time + ':00' : p.time;
       var opts = {
         method:'POST',
@@ -1187,63 +1187,87 @@ body{display:flex;align-items:center;justify-content:center}
     });
   }
 
+  var CLOUD_SYNC_DAYS = 7; // 同步最近 7 天（含今天）
+  var CLOUD_CONCURRENCY = 6; // 并发请求数，避免一次性打满 42 个请求
+
   function syncFromCloud(){
     if(cloudSyncing) return cloudSyncing;
     var reqStart = Date.now();
-    var today = todayStr();
-    var tasks = [];
-    Object.keys(CLOUD_TYPES).forEach(function(field){
-      CLOUD_TYPES[field].forEach(function(type){
-        tasks.push(
-          cloudCheck(type, today).then(function(data){
-            if(data && data.exists && data.record && data.record.time){
-              var t = String(data.record.time).slice(0, 5);
-              if(/^\d{1,2}:\d{2}$/.test(t)) return {field:field, time:t};
-            }
-            return null;
-          }).catch(function(){ return null; })
-        );
+    var dates = [];
+    for(var d=0; d<CLOUD_SYNC_DAYS; d++){
+      var day = new Date();
+      day.setDate(day.getDate() - d);
+      dates.push(ymd(day));
+    }
+    var queue = [];
+    dates.forEach(function(date){
+      Object.keys(CLOUD_TYPES).forEach(function(field){
+        CLOUD_TYPES[field].forEach(function(type, order){
+          queue.push({seq:queue.length, date:date, field:field, type:type, order:order});
+        });
       });
     });
-    cloudSyncing = Promise.all(tasks).then(function(results){
+    var found = new Array(queue.length);
+    var cursor = 0;
+    function worker(){
+      if(cursor >= queue.length) return Promise.resolve();
+      var task = queue[cursor++];
+      return cloudCheck(task.type, task.date).then(function(data){
+        if(data && data.exists && data.record && data.record.time){
+          var t = String(data.record.time).slice(0, 5);
+          if(/^\d{1,2}:\d{2}$/.test(t)) found[task.seq] = {date:task.date, field:task.field, time:t, order:task.order};
+        }
+      }).catch(function(){}).then(worker);
+    }
+    var workers = [];
+    for(var w=0; w<Math.min(CLOUD_CONCURRENCY, queue.length); w++) workers.push(worker());
+
+    cloudSyncing = Promise.all(workers).then(function(){
       // 若请求期间用户手动保存过时间，放弃这次较旧的云端结果
       if(lastManualSaveAt > reqStart) return false;
 
-      // 规范键优先：上班 / 下班（与快捷指令、手动保存上传一致）；
-      // 若规范键不存在，则在 in/in_time、out/out_time 中取时间最新的那个
-      var candidates = {start:[], end:[]};
-      results.forEach(function(r, idx){
-        if(r) candidates[r.field].push({time:r.time, order:idx});
+      var byDate = {};
+      found.forEach(function(r){
+        if(!r) return;
+        var g = byDate[r.date] || (byDate[r.date] = {start:[], end:[]});
+        g[r.field].push({time:r.time, order:r.order});
       });
-      var updates = {};
-      ['start','end'].forEach(function(field){
-        var list = candidates[field];
-        if(!list.length) return;
-        var canonicalIdx = field === 'start' ? 0 : 3;
-        var chosen = null;
-        for(var i=0;i<list.length;i++){
-          if(list[i].order === canonicalIdx){ chosen = list[i]; break; }
-        }
-        if(!chosen){
-          chosen = list[0];
-          for(var j=1;j<list.length;j++) if(list[j].time > chosen.time) chosen = list[j];
-        }
-        updates[field] = chosen.time;
-      });
-      if(!updates.start && !updates.end) return false;
 
-      var rec = null;
-      for(var k=0;k<db.records.length;k++){
-        if(db.records[k].date === today){ rec = db.records[k]; break; }
-      }
-      if(!rec){
-        rec = {id:'r_' + Date.now() + '_' + Math.floor(Math.random()*1000), date:today, start:'', end:'', status:'work', note:''};
-        db.records.push(rec);
-      }
       var changed = false;
-      // 只补齐缺失字段或未手动修改过的字段，本地手动修改优先
-      if(updates.start && !rec.startModAt && rec.start !== updates.start){ rec.start = updates.start; changed = true; }
-      if(updates.end && !rec.endModAt && rec.end !== updates.end){ rec.end = updates.end; changed = true; }
+      Object.keys(byDate).forEach(function(date){
+        var g = byDate[date];
+        // 规范键优先：上班 / 下班（与快捷指令、手动上传一致）；
+        // 若规范键不存在，则在 in/in_time、out/out_time 中取时间最新的那个
+        var updates = {};
+        ['start','end'].forEach(function(field){
+          var list = g[field];
+          if(!list.length) return;
+          var canonicalIdx = field === 'start' ? 0 : 3;
+          var chosen = null;
+          for(var i=0;i<list.length;i++){
+            if(list[i].order === canonicalIdx){ chosen = list[i]; break; }
+          }
+          if(!chosen){
+            chosen = list[0];
+            for(var j=1;j<list.length;j++) if(list[j].time > chosen.time) chosen = list[j];
+          }
+          updates[field] = chosen.time;
+        });
+        if(!updates.start && !updates.end) return;
+
+        var rec = null;
+        for(var k=0;k<db.records.length;k++){
+          if(db.records[k].date === date){ rec = db.records[k]; break; }
+        }
+        if(!rec){
+          rec = {id:'r_' + Date.now() + '_' + Math.floor(Math.random()*1000) + '_' + date,
+                 date:date, start:'', end:'', status:'work', note:''};
+          db.records.push(rec);
+        }
+        // 只补齐缺失字段或未手动修改过的字段，本地手动修改优先
+        if(updates.start && !rec.startModAt && rec.start !== updates.start){ rec.start = updates.start; changed = true; }
+        if(updates.end && !rec.endModAt && rec.end !== updates.end){ rec.end = updates.end; changed = true; }
+      });
       if(changed){ save(); renderAll(); }
       return changed;
     }).then(function(changed){
