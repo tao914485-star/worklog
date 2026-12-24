@@ -916,6 +916,11 @@ body{display:flex;align-items:center;justify-content:center}
     updateCompLog(rec, old);
     save(); closeSheet(); renderAll();
     toast(old ? '已更新记录' : '已保存记录');
+
+    // 手动修改时间后，同步上传到 Cloudflare KV，避免刷新时被云端旧时间覆盖
+    if(date === todayStr() || start || end){
+      pushCloudPunch(date, start, end, old);
+    }
   });
 
   function updateCompLog(rec, old){
@@ -1131,11 +1136,37 @@ body{display:flex;align-items:center;justify-content:center}
 
   // ---------- Cloudflare Worker 云端打卡同步 ----------
   var CLOUD_CHECK_URL = 'https://litao-design.xyz/api/check';
+  var CLOUD_PUNCH_URL = 'https://litao-design.xyz/api/punch';
   var CLOUD_TYPES = {
     start: ['上班', 'in', 'in_time'],
     end: ['下班', 'out', 'out_time']
   };
   var cloudSyncing = null;
+  var lastManualSaveAt = 0;
+
+  // 手动保存时间后回写 Cloudflare KV（上班 / 下班）
+  function pushCloudPunch(date, start, end, old){
+    var pairs = [
+      {field:'start', type:'上班', time:start, prev:old ? old.start : ''},
+      {field:'end', type:'下班', time:end, prev:old ? old.end : ''}
+    ];
+    pairs.forEach(function(p){
+      if(!p.time || p.time === p.prev) return;
+      var time = /^\d{1,2}:\d{2}$/.test(p.time) ? p.time + ':00' : p.time;
+      var opts = {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({date:date, time:time, type:p.type})
+      };
+      if(typeof AbortController !== 'undefined'){
+        var ctrl = new AbortController();
+        opts.signal = ctrl.signal;
+        setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 8000);
+      }
+      fetch(CLOUD_PUNCH_URL, opts).catch(function(){});
+    });
+    lastManualSaveAt = Date.now();
+  }
 
   function cloudCheck(type, date){
     var url = CLOUD_CHECK_URL + '?date=' + encodeURIComponent(date) + '&type=' + encodeURIComponent(type);
@@ -1154,6 +1185,7 @@ body{display:flex;align-items:center;justify-content:center}
 
   function syncCloudToday(){
     if(cloudSyncing) return cloudSyncing;
+    var reqStart = Date.now();
     var today = todayStr();
     var tasks = [];
     Object.keys(CLOUD_TYPES).forEach(function(field){
@@ -1170,6 +1202,8 @@ body{display:flex;align-items:center;justify-content:center}
       });
     });
     cloudSyncing = Promise.all(tasks).then(function(results){
+      // 若请求期间用户手动保存过时间，放弃这次较旧的云端结果，避免覆盖手动修改
+      if(lastManualSaveAt > reqStart) return false;
       var updates = {};
       results.forEach(function(r){
         if(r && !updates[r.field]) updates[r.field] = r.time;
