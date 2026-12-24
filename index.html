@@ -821,7 +821,7 @@ body{display:flex;align-items:center;justify-content:center}
     document.getElementById('endWrap').classList.toggle('active', which === 'end');
     var wr = activeWrap.getBoundingClientRect(), pr = document.getElementById('timePicker').getBoundingClientRect();
     document.getElementById('tpCaret').style.left = (wr.left + wr.width / 2 - pr.left - 7) + 'px';
-    var cur = tpInitial || (which === 'end' && recStart ? expectedEnd(recStart) : nowTime());
+    var cur = tpInitial || nowTime();
     var parts = cur.split(':');
     buildTimeCol(document.getElementById('tpHour'), 23, +parts[0]);
     buildTimeCol(document.getElementById('tpMin'), 59, +parts[1]);
