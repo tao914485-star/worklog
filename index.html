@@ -1129,6 +1129,34 @@ body{display:flex;align-items:center;justify-content:center}
   // ---------- init ----------
   renderAll();
   renderSettings();
+
+  // ---------- URL 快捷打卡 ?punch=in / ?punch=out ----------
+  (function handlePunchParam(){
+    var params = new URLSearchParams(window.location.search || '');
+    var punch = params.get('punch');
+    if(punch !== 'in' && punch !== 'out') return;
+    var field = punch === 'in' ? 'start' : 'end';
+    var t = nowTime();
+    var today = todayStr();
+    var rec = null;
+    for(var i=0;i<db.records.length;i++){
+      if(db.records[i].date === today){ rec = db.records[i]; break; }
+    }
+    if(!rec){
+      rec = {id:'r_' + Date.now() + '_' + Math.floor(Math.random()*1000), date:today, start:'', end:'', status:'work', note:''};
+      db.records.push(rec);
+    }
+    rec[field] = t;
+    save();
+    jumpToday();
+    renderAll();
+    toast((punch === 'in' ? '上班打卡成功 ' : '下班打卡成功 ') + t);
+    try{
+      params.delete('punch');
+      var q = params.toString();
+      window.history.replaceState({}, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
+    }catch(e){}
+  })();
 })();
 </script>
 </body>
