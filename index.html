@@ -1072,7 +1072,10 @@ body{display:flex;align-items:center;justify-content:center}
     renderComp(); openSheet('sheetComp');
   });
   document.getElementById('btnRefresh').addEventListener('click', function(){
-    renderAll(); renderSettings(); toast('已刷新');
+    renderAll(); renderSettings();
+    syncCloudToday().then(function(changed){
+      toast(changed ? '已同步云端打卡' : '已刷新');
+    });
   });
   document.getElementById('btnSort').addEventListener('click', function(){
     db.sortDesc = !db.sortDesc; save(); renderList();
@@ -1126,6 +1129,72 @@ body{display:flex;align-items:center;justify-content:center}
     db = defaultData(); save(); closeSheet(); renderAll(); renderSettings(); toast('已恢复示例数据');
   });
 
+  // ---------- Cloudflare Worker 云端打卡同步 ----------
+  var CLOUD_CHECK_URL = 'https://litao-design.xyz/api/check';
+  var CLOUD_TYPES = {
+    start: ['上班', 'in', 'in_time'],
+    end: ['下班', 'out', 'out_time']
+  };
+  var cloudSyncing = null;
+
+  function cloudCheck(type, date){
+    var url = CLOUD_CHECK_URL + '?date=' + encodeURIComponent(date) + '&type=' + encodeURIComponent(type);
+    var opts = {method:'GET', cache:'no-store'};
+    var ctrl = null;
+    if(typeof AbortController !== 'undefined'){
+      ctrl = new AbortController();
+      opts.signal = ctrl.signal;
+      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 8000);
+    }
+    return fetch(url, opts).then(function(res){
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    });
+  }
+
+  function syncCloudToday(){
+    if(cloudSyncing) return cloudSyncing;
+    var today = todayStr();
+    var tasks = [];
+    Object.keys(CLOUD_TYPES).forEach(function(field){
+      CLOUD_TYPES[field].forEach(function(type){
+        tasks.push(
+          cloudCheck(type, today).then(function(data){
+            if(data && data.exists && data.record && data.record.time){
+              var t = String(data.record.time).slice(0, 5);
+              if(/^\d{1,2}:\d{2}$/.test(t)) return {field:field, time:t};
+            }
+            return null;
+          }).catch(function(){ return null; })
+        );
+      });
+    });
+    cloudSyncing = Promise.all(tasks).then(function(results){
+      var updates = {};
+      results.forEach(function(r){
+        if(r && !updates[r.field]) updates[r.field] = r.time;
+      });
+      if(!updates.start && !updates.end) return false;
+      var rec = null;
+      for(var i=0;i<db.records.length;i++){
+        if(db.records[i].date === today){ rec = db.records[i]; break; }
+      }
+      if(!rec){
+        rec = {id:'r_' + Date.now() + '_' + Math.floor(Math.random()*1000), date:today, start:'', end:'', status:'work', note:''};
+        db.records.push(rec);
+      }
+      var changed = false;
+      if(updates.start && rec.start !== updates.start){ rec.start = updates.start; changed = true; }
+      if(updates.end && rec.end !== updates.end){ rec.end = updates.end; changed = true; }
+      if(changed){ save(); renderAll(); }
+      return changed;
+    }).then(function(changed){
+      cloudSyncing = null;
+      return changed;
+    });
+    return cloudSyncing;
+  }
+
   // ---------- init ----------
   renderAll();
   renderSettings();
@@ -1157,6 +1226,9 @@ body{display:flex;align-items:center;justify-content:center}
       window.history.replaceState({}, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
     }catch(e){}
   })();
+
+  // 打开页面时自动同步今天的云端打卡记录
+  syncCloudToday();
 })();
 </script>
 </body>
