@@ -71,13 +71,14 @@ body{display:flex;align-items:center;justify-content:center}
 .stat.extra.negative b{color:var(--red)}
 .holiday-note{
   margin:8px 20px 0;background:var(--card);border-radius:14px;
-  padding:11px 16px;font-size:14px;color:var(--text);text-align:center;
+  padding:11px 12px;font-size:14px;color:var(--text);text-align:center;
   font-weight:600;flex:0 0 auto;cursor:pointer;letter-spacing:.2px;
   transition:background .15s;
+  display:flex;align-items:center;justify-content:center;gap:14px;white-space:nowrap;
 }
 .holiday-note:active{background:#ececf0}
 .holiday-note b{font-size:17px;font-weight:750;color:var(--blue);margin:0 2px}
-.holiday-note + .holiday-note{margin-top:8px}
+.holiday-note > span + span{border-left:1px solid var(--line);padding-left:14px}
 /* holiday management */
 .hol-card{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:10px}
 .hol-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -339,8 +340,7 @@ body{display:flex;align-items:center;justify-content:center}
     </div>
 
     <div class="stats" id="statsBar"></div>
-    <div class="holiday-note" id="holidayNote">调休还剩<b>5</b>天</div>
-    <div class="holiday-note" id="holidayCountdown">离下一个法定放假日还有<b>--</b>天</div>
+    <div class="holiday-note" id="holidayNoteRow"><span id="holidayNote">调休还剩<b>5</b>天</span><span id="holidayCountdown">元旦还有<b>--</b>天放假</span></div>
     <div class="divider"></div>
 
     <div class="scroll">
@@ -779,12 +779,12 @@ body{display:flex;align-items:center;justify-content:center}
     var nh = nextHolidayInfo();
     var cd = document.getElementById('holidayCountdown');
     if(!nh){
-      cd.textContent = '暂无已安排的法定假期';
+      cd.textContent = '暂无假期安排';
     } else if(nh.diff <= 0){
       var left = Math.round((parseYmd(nh.end) - parseYmd(todayStr())) / 86400000) + 1;
-      cd.innerHTML = '「' + esc(nh.holiday.name || '法定假') + '」假期进行中，还剩<b>' + left + '</b>天';
+      cd.innerHTML = esc(nh.holiday.name || '法定假') + '假期还剩<b>' + left + '</b>天';
     } else {
-      cd.innerHTML = '离下一个法定放假日「' + esc(nh.holiday.name || '法定假') + '」还有<b>' + nh.diff + '</b>天';
+      cd.innerHTML = esc(nh.holiday.name || '法定假') + '还有<b>' + nh.diff + '</b>天放假';
     }
   }
 
@@ -1304,8 +1304,7 @@ body{display:flex;align-items:center;justify-content:center}
     renderComp(); openSheet('sheetComp');
   });
   function openHoliday(){ renderHoliday(); openSheet('sheetHoliday'); }
-  document.getElementById('holidayNote').addEventListener('click', openHoliday);
-  document.getElementById('holidayCountdown').addEventListener('click', openHoliday);
+  document.getElementById('holidayNoteRow').addEventListener('click', openHoliday);
   document.getElementById('btnRefresh').addEventListener('click', function(){
     renderAll(); renderSettings();
     syncFromCloud().then(function(changed){
