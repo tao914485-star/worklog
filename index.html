@@ -177,6 +177,18 @@ body{display:flex;align-items:center;justify-content:center}
   align-items:center;justify-content:center;gap:1px;transition:background .15s;
 }
 .cal-cell.today .cal-num-wrap{background:#111}
+/* 工时热力图底色（仅完整工时的日期） */
+.cal-num-wrap.heat-low{background:rgba(229,72,77,.12)}
+.cal-num-wrap.heat-mid{background:#f2f2f5}
+.cal-num-wrap.heat-good{background:rgba(52,199,89,.16)}
+.cal-num-wrap.heat-high{background:rgba(52,199,89,.30)}
+.heat-legend{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--sub);padding:14px 0 18px}
+.heat-legend span{display:inline-flex;align-items:center;gap:4px}
+.heat-legend i{width:8px;height:8px;border-radius:3px;display:inline-block}
+.heat-legend i.hl-low{background:rgba(229,72,77,.16)}
+.heat-legend i.hl-mid{background:#e4e4e9}
+.heat-legend i.hl-good{background:rgba(52,199,89,.22)}
+.heat-legend i.hl-high{background:rgba(52,199,89,.38)}
 .cal-num{font-size:17px;font-weight:500;line-height:1.15;color:var(--text)}
 .cal-cell.today .cal-num{color:#fff;font-weight:650}
 .cal-dur{font-size:10px;color:#a0a0a5;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -385,6 +397,12 @@ body{display:flex;align-items:center;justify-content:center}
         </div>
         <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
         <div class="cal-grid" id="calGrid"></div>
+        <div class="heat-legend">
+          <span><i class="hl-low"></i>&lt;9h</span>
+          <span><i class="hl-mid"></i>9-9.5h</span>
+          <span><i class="hl-good"></i>9.5-10.5h</span>
+          <span><i class="hl-high"></i>≥10.5h</span>
+        </div>
       </section>
     </div>
 
@@ -938,7 +956,12 @@ body{display:flex;align-items:center;justify-content:center}
       var muted = h == null;
       var cls = 'cal-cell' + (ds === tStr ? ' today' : '');
       var holInfo = holidayDayInfo(ds);
-      cells += '<div class="'+cls+'" data-date="'+ds+'"><div class="cal-num-wrap">' +
+      // 工时热力图：仅完整工时（有上下班）的日期加很淡的底色；今天保持纯黑底不覆盖
+      var heat = '';
+      if(h != null && ds !== tStr){
+        heat = h < 9 ? ' heat-low' : h < 9.5 ? ' heat-mid' : h < 10.5 ? ' heat-good' : ' heat-high';
+      }
+      cells += '<div class="'+cls+'" data-date="'+ds+'"><div class="cal-num-wrap'+heat+'">' +
         '<div class="cal-num">'+day+'</div>' +
         (h != null ? '<div class="cal-dur">'+h.toFixed(2)+'</div>' : (rec ? '' : '<div class="cal-rest'+(holInfo ? ' holiday' : '')+'">休</div>')) +
         (st ? '<div class="cal-dot'+(short ? ' short' : (muted ? ' muted' : ''))+'"'+(short || muted ? '' : ' style="background:'+esc(st.color)+'"')+'></div>' : '') +
