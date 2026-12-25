@@ -698,7 +698,8 @@ body{display:flex;align-items:center;justify-content:center}
   // 规则：一周 6 天班 1 天休息，无打卡即休息且不扣调休；
   // 法定假天数本身不计入余额（仅作假设与倒计时）；
   // 一周 7 天全部上班（无已拿工资/算调休的法定假日）视为日常加班 +1 天调休；
-  // 法定假里上班可选「拿工资」(不加调休) 或「算调休」(每天 +1 天调休)。
+  // 法定假里上班可选「拿3倍」(不加调休) 或「算调休」(该假期固定 +3 天调休，不按天数累加)。
+  var HOL_COMP_DAYS = 3;
   function holidayDates(h){
     var arr = [], d = parseYmd(h.start), n = Math.max(0, Number(h.days) || 0);
     for(var i=0;i<n;i++){ arr.push(ymd(d)); d.setDate(d.getDate() + 1); }
@@ -742,16 +743,20 @@ body{display:flex;align-items:center;justify-content:center}
   }
   function holidaySummary(){
     var base = Number(db.holidayBase != null ? db.holidayBase : HOLIDAY_LEFT_DAYS) || 0;
-    var statutory = 0, paid = 0, comp = 0;
+    var statutory = 0, paid = 0, compHolidays = 0;
     (db.holidays || []).forEach(function(h){
+      var hasComp = false;
       holidayDates(h).forEach(function(ds){
         statutory++;
         var m = (h.marks && h.marks[ds]) || 'rest';
         if(m === 'paid') paid++;
-        else if(m === 'comp') comp++;
+        else if(m === 'comp') hasComp = true;
       });
+      // 同一假期只要有一天选「加3天」，该假期固定 +3 天调休，不按天数重复累加
+      if(hasComp) compHolidays++;
     });
     var overtime = weeklyOvertimeDays();
+    var comp = compHolidays * HOL_COMP_DAYS;
     var remain = base + overtime + comp;
     return {base:base, overtime:overtime, statutory:statutory, paid:paid, comp:comp,
             remain:remain, compRemain:remain, statutoryRemain:0};
@@ -855,9 +860,8 @@ body{display:flex;align-items:center;justify-content:center}
       var endShow = r.end || (running ? expectedEnd(r.start) : '');
       var durHtml = h != null ? h.toFixed(2) + 'h' : '-';
       var holInfo = holidayDayInfo(r.date);
-      var holDays = holInfo ? holidayDates(holInfo.holiday).length : 0;
       var holTag = holInfo && holInfo.mark === 'paid' ? '<span class="rest-tag" style="background:#fff1f1;color:var(--red)">拿3倍</span>'
-                 : holInfo && holInfo.mark === 'comp' ? '<span class="rest-tag holiday">加' + holDays + '天</span>' : '';
+                 : holInfo && holInfo.mark === 'comp' ? '<span class="rest-tag holiday">加' + HOL_COMP_DAYS + '天</span>' : '';
       return '<div class="rec-row" data-id="'+esc(r.id)+'">' +
         '<div class="rec-left">' +
           '<span class="dot" style="background:'+dotColor+'"></span>' +
@@ -1000,9 +1004,8 @@ body{display:flex;align-items:center;justify-content:center}
     var info = holidayDayInfo(datePicker.input.value);
     document.getElementById('holPayRow').style.display = info ? 'block' : 'none';
     if(info){
-      var n = holidayDates(info.holiday).length;
       document.querySelectorAll('#holPayChips .hol-chip').forEach(function(b){
-        b.textContent = b.dataset.pay === 'paid' ? '拿3倍' : ('加' + n + '天');
+        b.textContent = b.dataset.pay === 'paid' ? '拿3倍' : ('加' + HOL_COMP_DAYS + '天');
         b.classList.toggle('active', b.dataset.pay === selectedHolPay);
       });
     }
@@ -1077,7 +1080,7 @@ body{display:flex;align-items:center;justify-content:center}
       if(start || end){
         holInfo.holiday.marks[date] = selectedHolPay === 'comp' ? 'comp' : 'paid';
         holPayMsg = holInfo.holiday.marks[date] === 'comp'
-          ? '· 加' + holidayDates(holInfo.holiday).length + '天调休'
+          ? '· 加' + HOL_COMP_DAYS + '天调休'
           : '· 拿3倍';
       } else {
         holInfo.holiday.marks[date] = 'rest';
@@ -1195,13 +1198,13 @@ body{display:flex;align-items:center;justify-content:center}
     var box = document.getElementById('holidayList');
     var list = db.holidays || [];
     if(!list.length){
-      box.innerHTML = '<div class="log-box"><div class="t">还没有法定假期</div><div class="d">默认休息；上班可选拿3倍工资或加调休天数。</div></div>';
+      box.innerHTML = '<div class="log-box"><div class="t">还没有法定假期</div><div class="d">默认休息；上班可选拿3倍工资或加3天调休。</div></div>';
       return;
     }
     box.innerHTML = list.map(function(h){
       var dates = holidayDates(h);
       var end = dates[dates.length - 1] || h.start;
-      var addLabel = '加' + dates.length + '天';
+      var addLabel = '加' + HOL_COMP_DAYS + '天';
       var rows = dates.map(function(ds){
         var m = (h.marks && h.marks[ds]) || 'rest';
         var d = parseYmd(ds);
@@ -1369,7 +1372,7 @@ body{display:flex;align-items:center;justify-content:center}
         }
       }
       save(); renderAll(); renderHoliday();
-      toast(bid === 'comp' ? '整段已选「加调休天数」' : '整段已选「拿3倍」');
+      toast(bid === 'comp' ? '整段已选「加3天」' : '整段已选「拿3倍」');
       return;
     }
     var chip = e.target.closest('[data-mark]'); if(!chip) return;
