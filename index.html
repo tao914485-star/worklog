@@ -1196,9 +1196,11 @@ body{display:flex;align-items:center;justify-content:center}
     document.getElementById('holidayDeltaShow').textContent = '+' + s.comp;
     document.getElementById('inputHolidayBase').value = s.base;
     var box = document.getElementById('holidayList');
-    var list = db.holidays || [];
+    // 只显示最近一个（未结束的）法定假期，其余假期等这个过完后再依次显示
+    var nh = nextHolidayInfo();
+    var list = nh ? [nh.holiday] : [];
     if(!list.length){
-      box.innerHTML = '<div class="log-box"><div class="t">还没有法定假期</div><div class="d">默认休息；上班可选拿3倍工资或加3天调休。</div></div>';
+      box.innerHTML = '<div class="log-box"><div class="t">暂无待放法定假期</div><div class="d">默认休息；上班可选拿3倍工资或加3天调休。</div></div>';
       return;
     }
     box.innerHTML = list.map(function(h){
