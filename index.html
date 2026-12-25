@@ -709,13 +709,21 @@ body{display:flex;align-items:center;justify-content:center}
     var e = (s + STD_HOURS*60) % 1440;
     return pad(Math.floor(e/60)) + ':' + pad(e%60);
   }
-  // 今日预计下班倒计时：距离下班还有 7小时26分钟 / 已加班 +25分钟
+  // 今日预计下班倒计时：超过1小时按分钟，最后60分钟精确到秒
   function fmtHM(totalMin){
     totalMin = Math.max(0, Math.round(totalMin));
     var hh = Math.floor(totalMin/60), mm = totalMin % 60;
     if(hh && mm) return hh + '小时' + mm + '分钟';
     if(hh) return hh + '小时';
     return mm + '分钟';
+  }
+  function fmtHMS(totalSec){
+    totalSec = Math.max(0, Math.ceil(totalSec));
+    var hh = Math.floor(totalSec/3600), mm = Math.floor(totalSec%3600/60), ss = totalSec % 60;
+    if(hh) return hh + '小时' + mm + '分钟' + ss + '秒';
+    if(mm && ss) return mm + '分钟' + ss + '秒';
+    if(mm) return mm + '分钟';
+    return ss + '秒';
   }
   function todayCountdownInfo(){
     var today = todayStr(), rec = null;
@@ -724,11 +732,14 @@ body{display:flex;align-items:center;justify-content:center}
     var s = toMinutes(rec.start);
     if(s == null) return null;
     var now = new Date();
-    var elapsed = (now.getHours()*60 + now.getMinutes()) - s;
-    if(elapsed < 0) elapsed += 1440; // 跨零点
-    var diff = STD_HOURS*60 - elapsed;
-    if(diff > 0) return {done:false, label:'距离下班还有', value:fmtHM(diff)};
-    return {done:true, label:'已加班', value:'+' + fmtHM(-diff)};
+    var elapsedSec = (now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds()) - s*60;
+    if(elapsedSec < 0) elapsedSec += 86400; // 跨零点
+    var diffSec = STD_HOURS*3600 - elapsedSec;
+    if(diffSec > 0){
+      var value = diffSec <= 3600 ? fmtHMS(diffSec) : fmtHM(diffSec/60);
+      return {done:false, label:'距离下班还有', value:value};
+    }
+    return {done:true, label:'已加班', value:'+' + fmtHM(-diffSec/60)};
   }
   // 倒计时行 HTML：未满时「距离下班还有」为灰色，时长仍蓝色；加班整行绿色
   function countdownHtml(info){
@@ -1736,7 +1747,7 @@ body{display:flex;align-items:center;justify-content:center}
   // 打开页面时自动同步今天的云端打卡记录
   syncFromCloud();
 
-  // 每分钟只更新今日倒计时文字，不重绘列表、不打断正在进行的弹窗编辑
+  // 每秒只更新今日倒计时文字，最后60分钟显示秒数；不重绘列表、不打断弹窗编辑
   setInterval(function(){
     var el = document.getElementById('todayCountdown');
     if(!el) return;
@@ -1747,7 +1758,7 @@ body{display:flex;align-items:center;justify-content:center}
       el.innerHTML = html;
       el.className = 'rec-countdown' + (info.done ? ' over' : '');
     }
-  }, 60000);
+  }, 1000);
 })();
 </script>
 </body>
