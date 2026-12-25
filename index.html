@@ -264,6 +264,10 @@ body{display:flex;align-items:center;justify-content:center}
 .comp-hero .big span{font-size:20px;font-weight:600}
 .comp-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
 .comp-mini .box{background:#fff;border-radius:14px;padding:12px 10px}
+.comp-mini.four{grid-template-columns:repeat(4,1fr);gap:7px}
+.comp-mini.four .box{padding:11px 4px;text-align:center}
+.comp-mini.four .box .lbl{font-size:10.5px;white-space:nowrap;letter-spacing:-.2px}
+.comp-mini.four .box .val{font-size:16px}
 .comp-mini .box .lbl{font-size:11px;color:var(--sub);margin-bottom:6px}
 .comp-mini .box .val{font-size:17px;font-weight:700}
 .comp-mini .box .val small{font-size:12px;font-weight:500;margin-left:2px}
@@ -423,34 +427,18 @@ body{display:flex;align-items:center;justify-content:center}
     <button class="danger-btn" id="btnDeleteRecord" style="display:none">删除这条记录</button>
   </div>
 
-  <!-- 调休详情 -->
-  <div class="sheet" id="sheetComp">
-    <div class="handle"></div>
-    <div class="sheet-head"><h2>调休详情</h2><button class="close-btn" data-close>×</button></div>
-    <div class="comp-hero">
-      <div class="lbl">剩余调休天数</div>
-      <div class="big"><b id="compRemain">0</b><span>天</span></div>
-      <div class="comp-mini">
-        <div class="box"><div class="lbl">初始</div><div class="val"><span id="compInit">0</span><small>天</small></div></div>
-        <div class="box"><div class="lbl">新增</div><div class="val"><span id="compAdd">0</span><small>天</small></div></div>
-        <div class="box"><div class="lbl">已用</div><div class="val"><span id="compUsed">0</span><small>天</small></div></div>
-      </div>
-    </div>
-    <div class="section-label">调休变动日志</div>
-    <div id="compLogs"></div>
-  </div>
-
   <!-- 假期管理 -->
   <div class="sheet" id="sheetHoliday">
     <div class="handle"></div>
     <div class="sheet-head"><h2>假期管理</h2><button class="close-btn" data-close>×</button></div>
     <div class="comp-hero">
-      <div class="lbl">调休余额（基础 + 日常加班 + 法定假调休）</div>
+      <div class="lbl">调休余额（基础 + 日常加班 + 法定假调休 − 请假调休）</div>
       <div class="big"><b id="holidayRemain">5</b><span>天</span></div>
-      <div class="comp-mini">
+      <div class="comp-mini four">
         <div class="box"><div class="lbl">调休基础</div><div class="val"><span id="holidayBaseShow">5</span><small>天</small></div></div>
         <div class="box"><div class="lbl">日常加班</div><div class="val"><span id="holidayStatShow">0</span><small>天</small></div></div>
         <div class="box"><div class="lbl">法定假调休</div><div class="val"><span id="holidayDeltaShow">+0</span><small>天</small></div></div>
+        <div class="box"><div class="lbl">请假扣除</div><div class="val"><span id="holidayDeductShow">-0</span><small>天</small></div></div>
       </div>
     </div>
     <div class="field">
@@ -466,11 +454,6 @@ body{display:flex;align-items:center;justify-content:center}
   <div class="sheet" id="sheetSettings">
     <div class="handle"></div>
     <div class="sheet-head"><h2>设置</h2><button class="close-btn" data-close>×</button></div>
-    <div class="settings-block">
-      <div class="sheet-section-title">调休设置</div>
-      <p class="sheet-desc">设置初始调休天数；状态为“请假”或“调休”时扣减 1 天，状态为“3天休息”时新增 3 天。</p>
-      <input class="text-input" id="inputInitComp" type="number" min="0" step="1" value="0" inputmode="numeric">
-    </div>
     <div class="settings-block" style="margin-bottom:10px">
       <div class="sheet-section-title">状态配置</div>
       <p class="sheet-desc">点击状态可编辑名称、颜色、锁定时间等</p>
@@ -500,7 +483,6 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="menu-item" id="btnExport"><span>导出数据</span><span class="hint">下载 JSON 备份</span></div>
     <div class="menu-item" id="btnImport"><span>导入数据</span><span class="hint">从 JSON 恢复</span></div>
     <div class="menu-item" id="btnReset"><span>恢复示例数据</span><span class="hint">重置为初始演示记录</span></div>
-    <div class="menu-item" id="btnOpenComp"><span>调休详情</span><span class="hint">查看调休变动</span></div>
     <div class="menu-item" id="btnOpenHoliday"><span>假期管理</span><span class="hint">法定假与拿钱/调休</span></div>
     <input type="file" id="fileImport" accept="application/json,.json" style="display:none">
   </div>
@@ -631,8 +613,6 @@ body{display:flex;align-items:center;justify-content:center}
         {id:'leave', name:'请假', color:'#007aff', lockTime:true, builtin:true},
         {id:'holiday', name:'法定休息', color:'#007aff', lockTime:true, builtin:true}
       ],
-      initialComp: 0,
-      compLogs: [],
       holidayBase: HOLIDAY_LEFT_DAYS,
       holidays: defaultHolidays(),
       sortDesc: true
@@ -697,17 +677,6 @@ body{display:flex;align-items:center;justify-content:center}
     if(s == null) return '';
     var e = (s + STD_HOURS*60) % 1440;
     return pad(Math.floor(e/60)) + ':' + pad(e%60);
-  }
-  function compDelta(name){
-    name = name || '';
-    if(/请假|调休/.test(name)) return -1;
-    if(/3天休息|三天休息/.test(name)) return 3;
-    return 0;
-  }
-  function compSummary(){
-    var ini = Number(db.initialComp) || 0, add = 0, used = 0;
-    (db.compLogs || []).forEach(function(l){ if(l.delta > 0) add += l.delta; else used += -l.delta; });
-    return {init:ini, add:add, used:used, remain:ini + add - used};
   }
 
   // ---------- 法定假与调休余额 ----------
@@ -775,8 +744,14 @@ body{display:flex;align-items:center;justify-content:center}
     });
     var overtime = weeklyOvertimeDays();
     var comp = compHolidays * HOL_COMP_DAYS + comp1;
-    var remain = base + overtime + comp;
-    return {base:base, overtime:overtime, statutory:statutory, paid:paid, comp:comp,
+    // 请假 / 调休：每条记录扣减 1 天调休
+    var deduct = 0;
+    (db.records || []).forEach(function(r){
+      var st = stateById(r.status);
+      if(/请假|调休/.test(st.name || '')) deduct++;
+    });
+    var remain = base + overtime + comp - deduct;
+    return {base:base, overtime:overtime, statutory:statutory, paid:paid, comp:comp, deduct:deduct,
             remain:remain, compRemain:remain, statutoryRemain:0};
   }
   // 找最近一个尚未结束的法定假期（用于首页倒计时）
@@ -1098,8 +1073,6 @@ body{display:flex;align-items:center;justify-content:center}
     if(end !== (old ? old.end : '')) rec.endModAt = manualAt;
     if(!old) db.records.push(rec);
 
-    // 同步调休变动日志（按日期 + 状态记录）
-    updateCompLog(rec, old);
     // 法定假当天：有打卡时按用户所选「拿工资」或「算调休」记录；清空打卡则恢复「休息」
     var holInfo = holidayDayInfo(date);
     var holPayMsg = '';
@@ -1154,30 +1127,12 @@ body{display:flex;align-items:center;justify-content:center}
     });
   });
 
-  function updateCompLog(rec, old){
-    var logs = db.compLogs || (db.compLogs = []);
-    var oldDelta = old ? compDelta(stateById(old.status).name) : 0;
-    var newDelta = compDelta(stateById(rec.status).name);
-    if(newDelta === oldDelta) return;
-    // 移除该日期同状态的旧日志
-    for(var i=logs.length-1;i>=0;i--){
-      if(logs[i].date === rec.date && logs[i].statusName === (old ? stateById(old.status).name : stateById(rec.status).name)) logs.splice(i,1);
-    }
-    if(newDelta !== 0){
-      logs.push({date:rec.date, statusName:stateById(rec.status).name, delta:newDelta, time:Date.now()});
-    }
-  }
-
   document.getElementById('btnDeleteRecord').addEventListener('click', function(){
     if(!editingId) return;
     var old = null, idx = -1;
     for(var i=0;i<db.records.length;i++) if(db.records[i].id === editingId){ old = db.records[i]; idx = i; break; }
     if(idx < 0) return;
     db.records.splice(idx,1);
-    var oldDelta = compDelta(stateById(old.status).name);
-    if(oldDelta !== 0){
-      db.compLogs = (db.compLogs || []).filter(function(l){ return !(l.date === old.date && l.delta === oldDelta); });
-    }
     var delHol = holidayDayInfo(old.date);
     if(delHol && delHol.holiday.marks) delHol.holiday.marks[old.date] = 'rest';
     save(); closeSheet(); renderAll();
@@ -1195,26 +1150,6 @@ body{display:flex;align-items:center;justify-content:center}
     });
   });
 
-  // ---------- comp detail ----------
-  function renderComp(){
-    var s = compSummary();
-    document.getElementById('compRemain').textContent = s.remain;
-    document.getElementById('compInit').textContent = s.init;
-    document.getElementById('compAdd').textContent = s.add;
-    document.getElementById('compUsed').textContent = s.used;
-    var box = document.getElementById('compLogs');
-    var logs = (db.compLogs || []).slice().sort(function(a,b){ return a.date < b.date ? 1 : -1; });
-    if(!logs.length){
-      box.innerHTML = '<div class="log-box"><div class="t">还没有调休变动记录</div><div class="d">状态为“请假”或“调休”时会扣减 1 天，<br>状态为“3天休息”时会新增 3 天。</div></div>';
-    } else {
-      box.innerHTML = '<div class="log-list">' + logs.map(function(l){
-        return '<div class="log-item"><div><div>'+esc(l.date)+' · '+esc(l.statusName)+'</div>' +
-          (l.reason ? '<div class="sub">'+esc(l.reason)+'</div>' : '') + '</div>' +
-          '<div class="delta '+(l.delta > 0 ? 'plus' : 'minus')+'">'+(l.delta > 0 ? '+' : '')+l.delta+' 天</div></div>';
-      }).join('') + '</div>';
-    }
-  }
-
   // ---------- holiday management ----------
   function renderHoliday(){
     var s = holidaySummary();
@@ -1222,6 +1157,7 @@ body{display:flex;align-items:center;justify-content:center}
     document.getElementById('holidayBaseShow').textContent = s.base;
     document.getElementById('holidayStatShow').textContent = s.overtime;
     document.getElementById('holidayDeltaShow').textContent = '+' + s.comp;
+    document.getElementById('holidayDeductShow').textContent = '-' + s.deduct;
     document.getElementById('inputHolidayBase').value = s.base;
     var box = document.getElementById('holidayList');
     // 只显示最近一个（未结束的）法定假期，其余假期等这个过完后再依次显示
@@ -1263,7 +1199,6 @@ body{display:flex;align-items:center;justify-content:center}
 
   // ---------- settings ----------
   function renderSettings(){
-    document.getElementById('inputInitComp').value = db.initialComp || 0;
     document.getElementById('settingsStatuses').innerHTML = db.states.map(function(s){
       var dotColor = s.lockTime ? '#007aff' : '#a9a9ae'; // 与截图设置页一致
       return '<div class="status-row" data-sid="'+esc(s.id)+'">' +
@@ -1273,11 +1208,6 @@ body{display:flex;align-items:center;justify-content:center}
         '<span class="chevron">›</span></div>';
     }).join('');
   }
-  document.getElementById('inputInitComp').addEventListener('change', function(){
-    db.initialComp = Math.max(0, parseInt(this.value,10) || 0);
-    this.value = db.initialComp;
-    save(); renderComp(); toast('初始调休天数已保存');
-  });
   document.getElementById('settingsStatuses').addEventListener('click', function(e){
     var row = e.target.closest('[data-sid]'); if(!row) return;
     openStatusEditor(stateById(row.dataset.sid));
@@ -1312,22 +1242,10 @@ body{display:flex;align-items:center;justify-content:center}
   document.getElementById('btnSaveStatus').addEventListener('click', function(){
     var name = document.getElementById('inputStatusName').value.trim();
     if(!name){ toast('请输入状态名称'); return; }
-    var oldName = null;
     if(editingStatusId){
       for(var i=0;i<db.states.length;i++) if(db.states[i].id === editingStatusId){
-        oldName = db.states[i].name;
         db.states[i].name = name; db.states[i].color = editingColor; db.states[i].lockTime = editingLock;
         break;
-      }
-      // 若名称改变导致调休规则变化，刷新日志中的状态名称与增减
-      if(oldName !== name){
-        db.compLogs = (db.compLogs || []).map(function(l){
-          if(l.statusName === oldName){
-            var nd = compDelta(name);
-            return {date:l.date, statusName:name, delta:nd, reason:l.reason, time:l.time};
-          }
-          return l;
-        }).filter(function(l){ return l.delta !== 0; });
       }
     } else {
       db.states.push({id:'s_'+Date.now(), name:name, color:editingColor, lockTime:editingLock, builtin:false});
@@ -1336,10 +1254,8 @@ body{display:flex;align-items:center;justify-content:center}
   });
   document.getElementById('btnDeleteStatus').addEventListener('click', function(){
     if(!editingStatusId || db.states.length <= 1) return;
-    var st = stateById(editingStatusId);
     db.states = db.states.filter(function(s){ return s.id !== editingStatusId; });
     db.records.forEach(function(r){ if(r.status === editingStatusId) r.status = db.states[0].id; });
-    db.compLogs = (db.compLogs || []).filter(function(l){ return l.statusName !== st.name; });
     if(selectedStatus === editingStatusId) selectedStatus = db.states[0].id;
     save(); closeSheet(); renderAll(); renderSettings(); toast('状态已删除');
   });
@@ -1365,7 +1281,7 @@ body{display:flex;align-items:center;justify-content:center}
     renderAll();
   }
   document.getElementById('statsBar').addEventListener('click', function(){
-    renderComp(); openSheet('sheetComp');
+    openHoliday();
   });
   function openHoliday(){ renderHoliday(); openSheet('sheetHoliday'); }
   document.getElementById('holidayNoteRow').addEventListener('click', openHoliday);
@@ -1377,7 +1293,6 @@ body{display:flex;align-items:center;justify-content:center}
   });
   document.getElementById('btnSettings').addEventListener('click', function(){ renderSettings(); openSheet('sheetSettings'); });
   document.getElementById('btnData').addEventListener('click', function(){ openSheet('sheetData'); });
-  document.getElementById('btnOpenComp').addEventListener('click', function(){ renderComp(); openSheet('sheetComp'); });
   document.getElementById('btnOpenHoliday').addEventListener('click', openHoliday);
 
   // 假期管理交互
