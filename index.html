@@ -77,6 +77,26 @@ body{display:flex;align-items:center;justify-content:center}
 }
 .holiday-note:active{background:#ececf0}
 .holiday-note b{font-size:17px;font-weight:750;color:var(--blue);margin:0 2px}
+/* holiday management */
+.hol-card{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.hol-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.hol-name{font-size:15px;font-weight:700}
+.hol-range{font-size:11px;color:var(--sub);margin-top:2px}
+.hol-del{border:0;background:#fff1f1;color:var(--red);border-radius:10px;padding:6px 11px;font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.hol-day{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #e9e9ed}
+.hol-day-label{font-size:13px;font-weight:600;white-space:nowrap}
+.hol-day-label small{font-size:11px;color:var(--sub);font-weight:400;margin-left:4px}
+.hol-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hol-chip{border:0;background:#fff;color:#555;border-radius:10px;padding:6px 10px;font-size:12px;font-family:inherit;cursor:pointer}
+.hol-chip.active{background:#111;color:#fff;font-weight:600}
+.hol-chip.active.paid{background:var(--red)}
+.hol-chip.active.comp{background:var(--blue)}
+.rest-tag{font-size:12px;font-weight:600;color:#9b9ba1;background:#ededf1;border-radius:8px;padding:4px 9px;white-space:nowrap}
+.rest-tag.holiday{color:var(--blue);background:#e8f2ff}
+.rec-row.rest{min-height:48px}
+.cal-rest{font-size:10px;color:#c7c7cc;line-height:1.1}
+.cal-rest.holiday{color:var(--blue);font-weight:600}
+.cal-cell.today .cal-rest{color:rgba(255,255,255,.8)}
 .divider{height:1px;background:var(--line);margin:18px 0 0}
 /* views */
 .view{display:none;padding:16px 20px 110px}
@@ -390,6 +410,37 @@ body{display:flex;align-items:center;justify-content:center}
     <div id="compLogs"></div>
   </div>
 
+  <!-- 假期管理 -->
+  <div class="sheet" id="sheetHoliday">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2>假期管理</h2><button class="close-btn" data-close>×</button></div>
+    <div class="comp-hero">
+      <div class="lbl">假期剩余天数（不含调休）</div>
+      <div class="big"><b id="holidayRemain">5</b><span>天</span></div>
+      <div class="comp-mini">
+        <div class="box"><div class="lbl">基础</div><div class="val"><span id="holidayBaseShow">5</span><small>天</small></div></div>
+        <div class="box"><div class="lbl">法定假</div><div class="val"><span id="holidayStatShow">0</span><small>天</small></div></div>
+        <div class="box"><div class="lbl">拿钱 / 调休</div><div class="val"><span id="holidayDeltaShow">0 / 0</span></div></div>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label">基础假期天数</label>
+      <input class="text-input" id="inputHolidayBase" type="number" min="0" step="1" inputmode="numeric">
+    </div>
+    <button class="primary-btn" id="btnSaveHolidayBase">保存基础天数</button>
+    <div class="section-label" style="margin-top:24px">法定假期（无打卡默认休息，不扣假期）</div>
+    <div id="holidayList"></div>
+    <div class="section-label" style="margin-top:18px">新增法定假期</div>
+    <div class="field">
+      <input class="text-input" id="inputHolidayName" placeholder="假期名称，如 元旦" maxlength="12" style="margin-bottom:8px">
+      <div class="two-col">
+        <input class="text-input" id="inputHolidayStart" type="date">
+        <input class="text-input" id="inputHolidayDays" type="number" min="1" max="30" value="3" inputmode="numeric">
+      </div>
+    </div>
+    <button class="primary-btn" id="btnAddHoliday">添加假期</button>
+  </div>
+
   <!-- 设置 -->
   <div class="sheet" id="sheetSettings">
     <div class="handle"></div>
@@ -429,6 +480,7 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="menu-item" id="btnImport"><span>导入数据</span><span class="hint">从 JSON 恢复</span></div>
     <div class="menu-item" id="btnReset"><span>恢复示例数据</span><span class="hint">重置为初始演示记录</span></div>
     <div class="menu-item" id="btnOpenComp"><span>调休详情</span><span class="hint">查看调休变动</span></div>
+    <div class="menu-item" id="btnOpenHoliday"><span>假期管理</span><span class="hint">法定假与拿钱/调休</span></div>
     <input type="file" id="fileImport" accept="application/json,.json" style="display:none">
   </div>
 
@@ -547,6 +599,8 @@ body{display:flex;align-items:center;justify-content:center}
       ],
       initialComp: 0,
       compLogs: [],
+      holidayBase: HOLIDAY_LEFT_DAYS,
+      holidays: [{id:'hol_newyear_2027', name:'元旦', start:'2027-01-01', days:3, marks:{}}],
       sortDesc: true
     };
   }
@@ -557,6 +611,8 @@ body{display:flex;align-items:center;justify-content:center}
       if(raw){
         var d = JSON.parse(raw);
         if(d && Array.isArray(d.records) && Array.isArray(d.states)){
+          if(d.holidayBase == null) d.holidayBase = HOLIDAY_LEFT_DAYS;
+          if(!Array.isArray(d.holidays)) d.holidays = [{id:'hol_newyear_2027', name:'元旦', start:'2027-01-01', days:3, marks:{}}];
           return d;
         }
       }
@@ -602,6 +658,38 @@ body{display:flex;align-items:center;justify-content:center}
     (db.compLogs || []).forEach(function(l){ if(l.delta > 0) add += l.delta; else used += -l.delta; });
     return {init:ini, add:add, used:used, remain:ini + add - used};
   }
+
+  // ---------- 法定假与假期余额 ----------
+  // 规则：一周 6 天班 1 天休息，无打卡即休息且不扣假期；
+  // 法定假默认休息，假期中每「上班拿钱」1 天余额 -1，每「加班调休」1 天余额 +1。
+  function holidayDates(h){
+    var arr = [], d = parseYmd(h.start), n = Math.max(0, Number(h.days) || 0);
+    for(var i=0;i<n;i++){ arr.push(ymd(d)); d.setDate(d.getDate() + 1); }
+    return arr;
+  }
+  function holidayDayInfo(ds){
+    var list = db.holidays || [];
+    for(var i=0;i<list.length;i++){
+      var h = list[i];
+      if(holidayDates(h).indexOf(ds) >= 0){
+        return {holiday:h, mark:(h.marks && h.marks[ds]) || 'rest'};
+      }
+    }
+    return null;
+  }
+  function holidaySummary(){
+    var base = Number(db.holidayBase != null ? db.holidayBase : HOLIDAY_LEFT_DAYS) || 0;
+    var statutory = 0, paid = 0, comp = 0;
+    (db.holidays || []).forEach(function(h){
+      holidayDates(h).forEach(function(ds){
+        statutory++;
+        var m = (h.marks && h.marks[ds]) || 'rest';
+        if(m === 'paid') paid++;
+        else if(m === 'comp') comp++;
+      });
+    });
+    return {base:base, statutory:statutory, paid:paid, comp:comp, remain:base + statutory - paid + comp};
+  }
   function toast(msg){
     var el = document.getElementById('toast');
     el.textContent = msg; el.classList.add('show');
@@ -625,7 +713,7 @@ body{display:flex;align-items:center;justify-content:center}
       '<div class="stat"><b>'+total.toFixed(2)+'</b><span>总工时</span></div>' +
       '<div class="stat"><b>'+avg.toFixed(2)+'</b><span>均/天</span></div>' +
       '<div class="stat extra'+(extra < 0 ? ' negative' : '')+'"><b>'+extraTxt+'</b><span>额外</span></div>';
-    document.getElementById('holidayNote').innerHTML = '我假期还剩<b>' + HOLIDAY_LEFT_DAYS + '</b>天没有调休';
+    document.getElementById('holidayNote').innerHTML = '我假期还剩<b>' + holidaySummary().remain + '</b>天没有调休';
   }
 
   // ---------- list (仅当前月份) ----------
@@ -636,23 +724,54 @@ body{display:flex;align-items:center;justify-content:center}
                          : (a.date > b.date ? 1 : a.date < b.date ? -1 : 0);
     });
     var el = document.getElementById('listView');
-    if(!list.length){ el.innerHTML = '<div class="empty-list">本月还没有记录，点击右下角 + 添加</div>'; return; }
-    el.innerHTML = list.map(function(r){
+    var byDate = {};
+    list.forEach(function(r){ byDate[r.date] = r; });
+    // 无打卡的日期按「休息」展示（仅到今天，未来日期不预标），不扣假期
+    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    var tStr = todayStr();
+    var items = [];
+    list.forEach(function(r){ items.push({date:r.date, rec:r}); });
+    for(var day=1; day<=daysInMonth; day++){
+      var ds = viewYear + '-' + pad(viewMonth+1) + '-' + pad(day);
+      if(ds > tStr || byDate[ds]) continue;
+      items.push({date:ds, rec:null});
+    }
+    if(!items.length){ el.innerHTML = '<div class="empty-list">本月还没有记录，点击右下角 + 添加</div>'; return; }
+    items.sort(function(a,b){ return db.sortDesc ? (a.date < b.date ? 1 : -1) : (a.date > b.date ? 1 : -1); });
+    el.innerHTML = items.map(function(it){
+      var r = it.rec, d = parseYmd(it.date);
+      if(!r){
+        var info = holidayDayInfo(it.date);
+        var isHol = !!info;
+        return '<div class="rec-row rest" data-rest-date="'+it.date+'">' +
+          '<div class="rec-left">' +
+            '<span class="dot" style="background:'+(isHol ? 'var(--blue)' : 'var(--sub-2)')+'"></span>' +
+            '<div><span class="rec-date">'+esc(it.date.slice(5))+'</span><span class="rec-wd">'+WEEKDAYS[d.getDay()]+'</span>' +
+            (isHol ? '<div class="rec-note">'+esc(info.holiday.name)+'</div>' : '') + '</div>' +
+          '</div>' +
+          '<div class="rec-right">' +
+            '<span class="rest-tag'+(isHol ? ' holiday' : '')+'">'+(isHol ? '假 · 休' : '休')+'</span>' +
+          '</div>' +
+        '</div>';
+      }
       var st = stateById(r.status);
       var h = durationOf(r);
       var short = h != null && h < STD_HOURS;
       var dotColor = h == null ? 'var(--sub-2)' : (short ? 'var(--red)' : esc(st.color));
-      var d = parseYmd(r.date);
       var running = r.start && !r.end;
       var endShow = r.end || (running ? expectedEnd(r.start) : '');
       var durHtml = h != null ? h.toFixed(2) + 'h' : '-';
+      var holInfo = holidayDayInfo(r.date);
+      var holTag = holInfo && holInfo.mark === 'paid' ? '<span class="rest-tag" style="background:#fff1f1;color:var(--red)">拿钱</span>'
+                 : holInfo && holInfo.mark === 'comp' ? '<span class="rest-tag holiday">调休</span>' : '';
       return '<div class="rec-row" data-id="'+esc(r.id)+'">' +
         '<div class="rec-left">' +
           '<span class="dot" style="background:'+dotColor+'"></span>' +
           '<div><span class="rec-date">'+esc(r.date.slice(5))+'</span><span class="rec-wd">'+WEEKDAYS[d.getDay()]+'</span>' +
-          (r.note ? '<div class="rec-note">'+esc(r.note)+'</div>' : '') + '</div>' +
+          (r.note ? '<div class="rec-note">'+esc(r.note)+'</div>' : (holInfo ? '<div class="rec-note">'+esc(holInfo.holiday.name)+'</div>' : '')) + '</div>' +
         '</div>' +
         '<div class="rec-right">' +
+          (holTag ? holTag + '<span style="width:2px"></span>' : '') +
           '<span class="rec-time">'+(r.start || '-')+'</span>' +
           '<span class="rec-time'+(running ? ' running' : '')+'">'+endShow+'</span>' +
           '<span class="rec-dur'+(h == null ? ' empty' : (short ? ' short' : ''))+'">'+durHtml+'</span>' +
@@ -683,9 +802,10 @@ body{display:flex;align-items:center;justify-content:center}
       var short = h != null && h < STD_HOURS;
       var muted = h == null;
       var cls = 'cal-cell' + (ds === tStr ? ' today' : '');
+      var holInfo = holidayDayInfo(ds);
       cells += '<div class="'+cls+'" data-date="'+ds+'"><div class="cal-num-wrap">' +
         '<div class="cal-num">'+day+'</div>' +
-        (h != null ? '<div class="cal-dur">'+h.toFixed(2)+'</div>' : '') +
+        (h != null ? '<div class="cal-dur">'+h.toFixed(2)+'</div>' : (rec ? '' : '<div class="cal-rest'+(holInfo ? ' holiday' : '')+'">休</div>')) +
         (st ? '<div class="cal-dot'+(short ? ' short' : (muted ? ' muted' : ''))+'"'+(short || muted ? '' : ' style="background:'+esc(st.color)+'"')+'></div>' : '') +
         '</div></div>';
     }
@@ -829,6 +949,20 @@ body{display:flex;align-items:center;justify-content:center}
 
     // 同步调休变动日志（按日期 + 状态记录）
     updateCompLog(rec, old);
+    // 法定假当天有上下班打卡默认视为「上班拿钱」(-1)，清空打卡则恢复「休息」；已选「加班调休」的保持不变
+    var holInfo = holidayDayInfo(date);
+    if(holInfo){
+      if(!holInfo.holiday.marks) holInfo.holiday.marks = {};
+      if(start || end){
+        if(!holInfo.holiday.marks[date] || holInfo.holiday.marks[date] === 'rest') holInfo.holiday.marks[date] = 'paid';
+      } else {
+        holInfo.holiday.marks[date] = 'rest';
+      }
+    }
+    if(old && old.date !== date){
+      var oldHol = holidayDayInfo(old.date);
+      if(oldHol && oldHol.holiday.marks) oldHol.holiday.marks[old.date] = 'rest';
+    }
     save(); closeSheet(); renderAll();
     var msg = old ? '已更新记录' : '已保存记录';
 
@@ -889,6 +1023,8 @@ body{display:flex;align-items:center;justify-content:center}
     if(oldDelta !== 0){
       db.compLogs = (db.compLogs || []).filter(function(l){ return !(l.date === old.date && l.delta === oldDelta); });
     }
+    var delHol = holidayDayInfo(old.date);
+    if(delHol && delHol.holiday.marks) delHol.holiday.marks[old.date] = 'rest';
     save(); closeSheet(); renderAll();
     // 删除整天记录时，await 云端 KV 中上班/下班记录全部删完后再提示
     queueCloudWrite(function(){
@@ -922,6 +1058,43 @@ body{display:flex;align-items:center;justify-content:center}
           '<div class="delta '+(l.delta > 0 ? 'plus' : 'minus')+'">'+(l.delta > 0 ? '+' : '')+l.delta+' 天</div></div>';
       }).join('') + '</div>';
     }
+  }
+
+  // ---------- holiday management ----------
+  function renderHoliday(){
+    var s = holidaySummary();
+    document.getElementById('holidayRemain').textContent = s.remain;
+    document.getElementById('holidayBaseShow').textContent = s.base;
+    document.getElementById('holidayStatShow').textContent = s.statutory;
+    document.getElementById('holidayDeltaShow').textContent = '-' + s.paid + ' / +' + s.comp;
+    document.getElementById('inputHolidayBase').value = s.base;
+    var box = document.getElementById('holidayList');
+    var list = db.holidays || [];
+    if(!list.length){
+      box.innerHTML = '<div class="log-box"><div class="t">还没有法定假期</div><div class="d">例如添加「元旦」起始 2027-01-01、天数 3，<br>默认 3 天休息；某天上班拿钱 -1，加班调休 +1。</div></div>';
+      return;
+    }
+    box.innerHTML = list.map(function(h){
+      var dates = holidayDates(h);
+      var end = dates[dates.length - 1] || h.start;
+      var rows = dates.map(function(ds){
+        var m = (h.marks && h.marks[ds]) || 'rest';
+        var d = parseYmd(ds);
+        return '<div class="hol-day">' +
+          '<div class="hol-day-label">'+esc(ds.slice(5))+'<small>'+WEEKDAYS[d.getDay()]+'</small></div>' +
+          '<div class="hol-chips">' +
+            '<button class="hol-chip'+(m === 'rest' ? ' active' : '')+'" data-hid="'+esc(h.id)+'" data-date="'+ds+'" data-mark="rest">休息</button>' +
+            '<button class="hol-chip paid'+(m === 'paid' ? ' active' : '')+'" data-hid="'+esc(h.id)+'" data-date="'+ds+'" data-mark="paid">上班拿钱</button>' +
+            '<button class="hol-chip comp'+(m === 'comp' ? ' active' : '')+'" data-hid="'+esc(h.id)+'" data-date="'+ds+'" data-mark="comp">加班调休</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+      return '<div class="hol-card">' +
+        '<div class="hol-head"><div><div class="hol-name">'+esc(h.name)+' · '+dates.length+'天</div>' +
+        '<div class="hol-range">'+esc(h.start)+' ~ '+esc(end)+'</div></div>' +
+        '<button class="hol-del" data-del="'+esc(h.id)+'">删除</button></div>' + rows +
+      '</div>';
+    }).join('');
   }
 
   // ---------- settings ----------
@@ -1030,9 +1203,8 @@ body{display:flex;align-items:center;justify-content:center}
   document.getElementById('statsBar').addEventListener('click', function(){
     renderComp(); openSheet('sheetComp');
   });
-  document.getElementById('holidayNote').addEventListener('click', function(){
-    renderComp(); openSheet('sheetComp');
-  });
+  function openHoliday(){ renderHoliday(); openSheet('sheetHoliday'); }
+  document.getElementById('holidayNote').addEventListener('click', openHoliday);
   document.getElementById('btnRefresh').addEventListener('click', function(){
     renderAll(); renderSettings();
     syncFromCloud().then(function(changed){
@@ -1042,8 +1214,46 @@ body{display:flex;align-items:center;justify-content:center}
   document.getElementById('btnSettings').addEventListener('click', function(){ renderSettings(); openSheet('sheetSettings'); });
   document.getElementById('btnData').addEventListener('click', function(){ openSheet('sheetData'); });
   document.getElementById('btnOpenComp').addEventListener('click', function(){ renderComp(); openSheet('sheetComp'); });
+  document.getElementById('btnOpenHoliday').addEventListener('click', openHoliday);
+
+  // 假期管理交互
+  document.getElementById('btnSaveHolidayBase').addEventListener('click', function(){
+    var v = Math.max(0, parseInt(document.getElementById('inputHolidayBase').value, 10) || 0);
+    db.holidayBase = v; save(); renderAll(); renderHoliday(); toast('基础假期已保存');
+  });
+  document.getElementById('btnAddHoliday').addEventListener('click', function(){
+    var name = document.getElementById('inputHolidayName').value.trim();
+    var start = document.getElementById('inputHolidayStart').value;
+    var days = Math.max(1, Math.min(30, parseInt(document.getElementById('inputHolidayDays').value, 10) || 1));
+    if(!name){ toast('请填写假期名称'); return; }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(start)){ toast('请选择开始日期'); return; }
+    db.holidays = db.holidays || [];
+    db.holidays.push({id:'h_' + Date.now() + '_' + Math.floor(Math.random()*1000), name:name, start:start, days:days, marks:{}});
+    save(); document.getElementById('inputHolidayName').value = '';
+    renderAll(); renderHoliday(); toast('已添加「' + name + '」' + days + '天');
+  });
+  document.getElementById('holidayList').addEventListener('click', function(e){
+    var del = e.target.closest('[data-del]');
+    if(del){
+      var did = del.dataset.del;
+      db.holidays = (db.holidays || []).filter(function(h){ return h.id !== did; });
+      save(); renderAll(); renderHoliday(); toast('已删除假期');
+      return;
+    }
+    var chip = e.target.closest('[data-mark]'); if(!chip) return;
+    for(var i=0;i<(db.holidays || []).length;i++){
+      if(db.holidays[i].id === chip.dataset.hid){
+        if(!db.holidays[i].marks) db.holidays[i].marks = {};
+        db.holidays[i].marks[chip.dataset.date] = chip.dataset.mark;
+        break;
+      }
+    }
+    save(); renderAll(); renderHoliday();
+  });
 
   document.getElementById('listView').addEventListener('click', function(e){
+    var restRow = e.target.closest('[data-rest-date]');
+    if(restRow){ openRecordEditor(null, restRow.dataset.restDate); return; }
     var row = e.target.closest('[data-id]'); if(!row) return;
     var id = row.dataset.id;
     for(var i=0;i<db.records.length;i++) if(db.records[i].id === id){ openRecordEditor(db.records[i]); break; }
