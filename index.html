@@ -435,10 +435,10 @@ body{display:flex;align-items:center;justify-content:center}
       <div class="lbl">调休余额（基础 + 日常加班 + 法定假调休 − 请假调休）</div>
       <div class="big"><b id="holidayRemain">5</b><span>天</span></div>
       <div class="comp-mini four">
-        <div class="box"><div class="lbl">调休基础</div><div class="val"><span id="holidayBaseShow">5</span><small>天</small></div></div>
-        <div class="box"><div class="lbl">日常加班</div><div class="val"><span id="holidayStatShow">0</span><small>天</small></div></div>
-        <div class="box"><div class="lbl">法定假调休</div><div class="val"><span id="holidayDeltaShow">+0</span><small>天</small></div></div>
-        <div class="box"><div class="lbl">请假扣除</div><div class="val"><span id="holidayDeductShow">-0</span><small>天</small></div></div>
+        <div class="box"><div class="lbl">基础</div><div class="val"><span id="holidayBaseShow">5</span><small>天</small></div></div>
+        <div class="box"><div class="lbl">加班</div><div class="val"><span id="holidayStatShow">0</span><small>天</small></div></div>
+        <div class="box"><div class="lbl">法定假</div><div class="val"><span id="holidayDeltaShow">+0</span><small>天</small></div></div>
+        <div class="box"><div class="lbl">请假</div><div class="val"><span id="holidayDeductShow">-0</span><small>天</small></div></div>
       </div>
     </div>
     <div class="field">
@@ -625,6 +625,9 @@ body{display:flex;align-items:center;justify-content:center}
       if(raw){
         var d = JSON.parse(raw);
         if(d && Array.isArray(d.records) && Array.isArray(d.states)){
+          // 清理已废弃的旧调休字段，保持存储与导出 JSON 结构干净
+          delete d.initialComp;
+          delete d.compLogs;
           if(d.holidayBase == null) d.holidayBase = HOLIDAY_LEFT_DAYS;
           if(!Array.isArray(d.holidays)){
             d.holidays = defaultHolidays();
