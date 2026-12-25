@@ -656,6 +656,13 @@ body{display:flex;align-items:center;justify-content:center}
           // 清理已废弃的旧调休字段，保持存储与导出 JSON 结构干净
           delete d.initialComp;
           delete d.compLogs;
+          // 清理未来无打卡、无备注的空记录，避免测试脏数据残留
+          var today = todayStr();
+          var beforeLen = d.records.length;
+          d.records = d.records.filter(function(r){
+            return !(r.date > today && !r.start && !r.end && !r.note);
+          });
+          if(d.records.length !== beforeLen) localStorage.setItem(KEY, JSON.stringify(d));
           if(d.holidayBase == null) d.holidayBase = HOLIDAY_LEFT_DAYS;
           if(!Array.isArray(d.holidays)){
             d.holidays = defaultHolidays();
@@ -878,7 +885,10 @@ body{display:flex;align-items:center;justify-content:center}
   // ---------- list (仅当前月份) ----------
   function renderList(){
     var ym = viewYear + '-' + pad(viewMonth + 1);
-    var list = db.records.filter(function(r){ return r.date.slice(0,7) === ym; }).sort(function(a,b){
+    var tStr = todayStr();
+    var list = db.records.filter(function(r){
+      return r.date.slice(0,7) === ym && !(r.date > tStr && !r.start && !r.end && !r.note);
+    }).sort(function(a,b){
       return db.sortDesc ? (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)
                          : (a.date > b.date ? 1 : a.date < b.date ? -1 : 0);
     });
@@ -887,7 +897,6 @@ body{display:flex;align-items:center;justify-content:center}
     list.forEach(function(r){ byDate[r.date] = r; });
     // 无打卡的日期按「休息」展示（仅到今天，未来日期不预标），不扣假期
     var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-    var tStr = todayStr();
     var items = [];
     list.forEach(function(r){ items.push({date:r.date, rec:r}); });
     for(var day=1; day<=daysInMonth; day++){
