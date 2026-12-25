@@ -120,8 +120,8 @@ body{display:flex;align-items:center;justify-content:center}
   cursor:pointer;transition:background .15s,transform .12s;
 }
 .rec-row:active{background:#e9e9ed;transform:scale(.99)}
-.rec-row.has-countdown{flex-wrap:wrap;row-gap:3px;min-height:0;padding-top:9px;padding-bottom:8px}
-.rec-countdown{flex:0 0 100%;text-align:right;font-size:11px;font-weight:600;color:var(--blue);letter-spacing:.1px;font-variant-numeric:tabular-nums}
+.rec-row.has-countdown{flex-wrap:wrap;row-gap:0;min-height:68px;padding:12px 16px}
+.rec-countdown{flex:0 0 100%;text-align:right;font-size:11px;font-weight:600;color:var(--blue);letter-spacing:.1px;font-variant-numeric:tabular-nums;margin-top:4px}
 .rec-countdown.over{color:var(--green)}
 .rec-left{display:flex;align-items:center;gap:9px;min-width:0}
 .dot{width:6px;height:6px;border-radius:50%;flex:0 0 6px}
@@ -274,18 +274,6 @@ body{display:flex;align-items:center;justify-content:center}
 .comp-mini .box .lbl{font-size:11px;color:var(--sub);margin-bottom:6px}
 .comp-mini .box .val{font-size:17px;font-weight:700}
 .comp-mini .box .val small{font-size:12px;font-weight:500;margin-left:2px}
-/* 本周出勤进度 */
-.week-card{background:var(--card);border-radius:16px;padding:12px 16px 11px;margin:-10px 0 18px}
-.week-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-.week-title{font-size:12px;color:var(--sub);font-weight:500}
-.week-tag{font-size:11px;font-weight:700;color:var(--blue);background:#e8f2ff;border-radius:8px;padding:3px 8px;white-space:nowrap}
-.week-tag.full{color:var(--green);background:#e9f7ee}
-.week-dots{display:flex;justify-content:space-between;padding:0 3px}
-.wd{display:flex;flex-direction:column;align-items:center;gap:5px}
-.wd-dot{width:9px;height:9px;border-radius:50%;background:#d8d8dd}
-.wd-dot.done{background:var(--green)}
-.wd-dot.hol{background:var(--blue)}
-.wd small{font-size:9px;color:var(--sub-2);line-height:1}
 .section-label{font-size:12px;color:var(--sub);margin-bottom:10px}
 .log-box{background:var(--card);border-radius:18px;padding:24px 20px;text-align:center}
 .log-box .t{font-size:15px;font-weight:650;margin-bottom:8px}
@@ -455,10 +443,6 @@ body{display:flex;align-items:center;justify-content:center}
         <div class="box"><div class="lbl">法定假</div><div class="val"><span id="holidayDeltaShow">+0</span><small>天</small></div></div>
         <div class="box"><div class="lbl">请假</div><div class="val"><span id="holidayDeductShow">-0</span><small>天</small></div></div>
       </div>
-    </div>
-    <div class="week-card">
-      <div class="week-head"><span class="week-title">本周出勤（周一~周日）</span><span class="week-tag" id="weekTag">0/7</span></div>
-      <div class="week-dots" id="weekDots"></div>
     </div>
     <div class="field">
       <label class="field-label">调休基础天数</label>
@@ -1194,47 +1178,6 @@ body{display:flex;align-items:center;justify-content:center}
   });
 
   // ---------- holiday management ----------
-  // 本周（周一~周日）出勤进度：有打卡绿点，法定假当天蓝点，休息/未到灰点
-  function weekProgress(){
-    var now = new Date();
-    var dow = (now.getDay() + 6) % 7; // 周一=0
-    var mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
-    var days = [], count = 0, punched = 0;
-    for(var i=0;i<7;i++){
-      var d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
-      var ds = ymd(d);
-      var rec = null;
-      for(var k=0;k<db.records.length;k++) if(db.records[k].date === ds){ rec = db.records[k]; break; }
-      var has = !!(rec && (rec.start || rec.end));
-      var info = holidayDayInfo(ds);
-      var cls = 'rest';
-      if(has){
-        cls = info ? 'hol' : 'done';
-        punched++;
-        // 与周加班 +1 规则保持一致：法定假已标记拿3倍/加天的天数不计入满勤
-        var excl = info && (info.mark === 'paid' || info.mark === 'comp' || info.mark === 'comp1');
-        if(!excl) count++;
-      }
-      days.push({cls:cls, label:'一二三四五六日'.charAt(i)});
-    }
-    return {days:days, count:count, punched:punched};
-  }
-  function renderWeekProgress(){
-    var box = document.getElementById('weekDots');
-    if(!box) return;
-    var w = weekProgress();
-    box.innerHTML = w.days.map(function(x){
-      return '<div class="wd"><span class="wd-dot '+x.cls+'"></span><small>'+x.label+'</small></div>';
-    }).join('');
-    var tag = document.getElementById('weekTag');
-    if(w.count >= 7){
-      tag.textContent = '已满勤 +1天';
-      tag.classList.add('full');
-    } else {
-      tag.textContent = w.count + '/7';
-      tag.classList.remove('full');
-    }
-  }
   function renderHoliday(){
     var s = holidaySummary();
     document.getElementById('holidayRemain').textContent = s.remain;
@@ -1242,7 +1185,6 @@ body{display:flex;align-items:center;justify-content:center}
     document.getElementById('holidayStatShow').textContent = s.overtime;
     document.getElementById('holidayDeltaShow').textContent = '+' + s.comp;
     document.getElementById('holidayDeductShow').textContent = '-' + s.deduct;
-    renderWeekProgress();
     document.getElementById('inputHolidayBase').value = s.base;
     var box = document.getElementById('holidayList');
     // 只显示最近一个（未结束的）法定假期，其余假期等这个过完后再依次显示
