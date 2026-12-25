@@ -84,6 +84,9 @@ body{display:flex;align-items:center;justify-content:center}
 .hol-name{font-size:15px;font-weight:700}
 .hol-range{font-size:11px;color:var(--sub);margin-top:2px}
 .hol-del{border:0;background:#fff1f1;color:var(--red);border-radius:10px;padding:6px 11px;font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.hol-head-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.hol-bulk{border:0;background:#f2f2f5;color:#333;border-radius:10px;padding:6px 9px;font-size:11px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.hol-bulk.comp{background:#eaf2ff;color:var(--blue)}
 .hol-day{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #e9e9ed}
 .hol-day-label{font-size:13px;font-weight:600;white-space:nowrap}
 .hol-day-label small{font-size:11px;color:var(--sub);font-weight:400;margin-left:4px}
@@ -92,6 +95,8 @@ body{display:flex;align-items:center;justify-content:center}
 .hol-chip.active{background:#111;color:#fff;font-weight:600}
 .hol-chip.active.paid{background:var(--red)}
 .hol-chip.active.comp{background:var(--blue)}
+.hol-pay-chips{display:flex;gap:10px;flex-wrap:wrap}
+.hol-pay-chips .hol-chip{flex:1;min-width:110px;padding:11px 14px;font-size:15px;font-weight:600;border:1px solid var(--line)}
 .rest-tag{font-size:12px;font-weight:600;color:#9b9ba1;background:#ededf1;border-radius:8px;padding:4px 9px;white-space:nowrap}
 .rest-tag.holiday{color:var(--blue);background:#e8f2ff}
 .rec-row.rest{min-height:48px}
@@ -387,6 +392,13 @@ body{display:flex;align-items:center;justify-content:center}
       <label class="field-label">状态</label>
       <div class="status-chips" id="recordStatuses"></div>
     </div>
+    <div class="field" id="holPayRow" style="display:none">
+      <label class="field-label">法定假上班方式（仅当天有打卡时生效）</label>
+      <div class="hol-pay-chips" id="holPayChips">
+        <button type="button" class="hol-chip paid" data-pay="paid">拿工资</button>
+        <button type="button" class="hol-chip comp" data-pay="comp">算调休</button>
+      </div>
+    </div>
     <div class="field">
       <label class="field-label">备注</label>
       <input class="text-input" id="inputNote" placeholder="可选备注..." maxlength="60">
@@ -417,12 +429,12 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="handle"></div>
     <div class="sheet-head"><h2>假期管理</h2><button class="close-btn" data-close>×</button></div>
     <div class="comp-hero">
-      <div class="lbl">假期总余额（调休 + 法定假）</div>
+      <div class="lbl">调休余额（基础 + 日常加班 + 法定假调休）</div>
       <div class="big"><b id="holidayRemain">5</b><span>天</span></div>
       <div class="comp-mini">
         <div class="box"><div class="lbl">调休基础</div><div class="val"><span id="holidayBaseShow">5</span><small>天</small></div></div>
-        <div class="box"><div class="lbl">法定假</div><div class="val"><span id="holidayStatShow">0</span><small>天</small></div></div>
-        <div class="box"><div class="lbl">拿钱 / 调休</div><div class="val"><span id="holidayDeltaShow">0 / 0</span></div></div>
+        <div class="box"><div class="lbl">日常加班</div><div class="val"><span id="holidayStatShow">0</span><small>天</small></div></div>
+        <div class="box"><div class="lbl">法定假调休</div><div class="val"><span id="holidayDeltaShow">+0</span></div></div>
       </div>
     </div>
     <div class="field">
@@ -430,7 +442,7 @@ body{display:flex;align-items:center;justify-content:center}
       <input class="text-input" id="inputHolidayBase" type="number" min="0" step="1" inputmode="numeric">
     </div>
     <button class="primary-btn" id="btnSaveHolidayBase">保存调休天数</button>
-    <div class="section-label" style="margin-top:24px">法定假期（无打卡默认休息，不扣假期）</div>
+    <div class="section-label" style="margin-top:24px">法定假期（仅用于倒计时与标记，假期天数本身不进余额）</div>
     <div id="holidayList"></div>
     <div class="section-label" style="margin-top:18px">新增法定假期</div>
     <div class="field">
@@ -661,9 +673,11 @@ body{display:flex;align-items:center;justify-content:center}
     return {init:ini, add:add, used:used, remain:ini + add - used};
   }
 
-  // ---------- 法定假与假期余额 ----------
-  // 规则：一周 6 天班 1 天休息，无打卡即休息且不扣假期；
-  // 法定假默认休息，假期中每「上班拿钱」1 天余额 -1，每「加班调休」1 天余额 +1。
+  // ---------- 法定假与调休余额 ----------
+  // 规则：一周 6 天班 1 天休息，无打卡即休息且不扣调休；
+  // 法定假天数本身不计入余额（仅作假设与倒计时）；
+  // 一周 7 天全部上班（无已拿工资/算调休的法定假日）视为日常加班 +1 天调休；
+  // 法定假里上班可选「拿工资」(不加调休) 或「算调休」(每天 +1 天调休)。
   function holidayDates(h){
     var arr = [], d = parseYmd(h.start), n = Math.max(0, Number(h.days) || 0);
     for(var i=0;i<n;i++){ arr.push(ymd(d)); d.setDate(d.getDate() + 1); }
@@ -679,6 +693,32 @@ body{display:flex;align-items:center;justify-content:center}
     }
     return null;
   }
+  // 日常加班：按自然周（周一~周日）统计，7 天全部有打卡则 +1 天调休
+  function weeklyOvertimeDays(){
+    var byWeek = {};
+    (db.records || []).forEach(function(r){
+      if(!r.start && !r.end) return;
+      var d = parseYmd(r.date);
+      var dow = (d.getDay() + 6) % 7; // 周一=0
+      d.setDate(d.getDate() - dow);
+      var wk = ymd(d);
+      if(!byWeek[wk]) byWeek[wk] = {};
+      byWeek[wk][r.date] = true;
+    });
+    var n = 0;
+    Object.keys(byWeek).forEach(function(wk){
+      var days = Object.keys(byWeek[wk]);
+      if(days.length < 7) return;
+      // 法定假已明确拿工资或算调休的天数不重复计入周加班
+      var excl = 0;
+      days.forEach(function(ds){
+        var info = holidayDayInfo(ds);
+        if(info && (info.mark === 'paid' || info.mark === 'comp')) excl++;
+      });
+      if(days.length - excl === 7) n++;
+    });
+    return n;
+  }
   function holidaySummary(){
     var base = Number(db.holidayBase != null ? db.holidayBase : HOLIDAY_LEFT_DAYS) || 0;
     var statutory = 0, paid = 0, comp = 0;
@@ -690,8 +730,10 @@ body{display:flex;align-items:center;justify-content:center}
         else if(m === 'comp') comp++;
       });
     });
-    return {base:base, statutory:statutory, paid:paid, comp:comp, remain:base + statutory - paid + comp,
-            compRemain:base + comp, statutoryRemain:statutory - paid};
+    var overtime = weeklyOvertimeDays();
+    var remain = base + overtime + comp;
+    return {base:base, overtime:overtime, statutory:statutory, paid:paid, comp:comp,
+            remain:remain, compRemain:remain, statutoryRemain:0};
   }
   // 找最近一个尚未结束的法定假期（用于首页倒计时）
   function nextHolidayInfo(){
@@ -792,8 +834,8 @@ body{display:flex;align-items:center;justify-content:center}
       var endShow = r.end || (running ? expectedEnd(r.start) : '');
       var durHtml = h != null ? h.toFixed(2) + 'h' : '-';
       var holInfo = holidayDayInfo(r.date);
-      var holTag = holInfo && holInfo.mark === 'paid' ? '<span class="rest-tag" style="background:#fff1f1;color:var(--red)">拿钱</span>'
-                 : holInfo && holInfo.mark === 'comp' ? '<span class="rest-tag holiday">调休</span>' : '';
+      var holTag = holInfo && holInfo.mark === 'paid' ? '<span class="rest-tag" style="background:#fff1f1;color:var(--red)">拿工资</span>'
+                 : holInfo && holInfo.mark === 'comp' ? '<span class="rest-tag holiday">算调休</span>' : '';
       return '<div class="rec-row" data-id="'+esc(r.id)+'">' +
         '<div class="rec-left">' +
           '<span class="dot" style="background:'+dotColor+'"></span>' +
@@ -930,6 +972,27 @@ body{display:flex;align-items:center;justify-content:center}
       return '<button class="chip'+(s.id === selectedStatus ? ' active' : '')+'" data-sid="'+esc(s.id)+'">'+esc(s.name)+'</button>';
     }).join('');
   }
+  // 法定假上班方式：拿工资 / 算调休
+  var selectedHolPay = 'rest';
+  function refreshHolPayRow(){
+    var info = holidayDayInfo(datePicker.input.value);
+    document.getElementById('holPayRow').style.display = info ? 'block' : 'none';
+    document.querySelectorAll('#holPayChips .hol-chip').forEach(function(b){
+      b.classList.toggle('active', !!info && b.dataset.pay === selectedHolPay);
+    });
+  }
+  function syncHolPayFromDate(){
+    var info = holidayDayInfo(datePicker.input.value);
+    selectedHolPay = info ? info.mark : 'rest';
+    refreshHolPayRow();
+  }
+  document.getElementById('holPayChips').addEventListener('click', function(e){
+    var b = e.target.closest('[data-pay]'); if(!b) return;
+    selectedHolPay = b.dataset.pay;
+    refreshHolPayRow();
+  });
+  datePicker.input.addEventListener('input', syncHolPayFromDate);
+  datePicker.input.addEventListener('change', syncHolPayFromDate);
   document.getElementById('recordStatuses').addEventListener('click', function(e){
     var b = e.target.closest('[data-sid]'); if(!b) return;
     selectedStatus = b.dataset.sid;
@@ -955,6 +1018,7 @@ body{display:flex;align-items:center;justify-content:center}
     document.getElementById('inputNote').value = rec ? (rec.note || '') : '';
     document.getElementById('btnDeleteRecord').style.display = rec ? 'block' : 'none';
     renderRecordStatuses();
+    syncHolPayFromDate();
     openSheet('sheetRecord');
   }
 
@@ -979,12 +1043,14 @@ body{display:flex;align-items:center;justify-content:center}
 
     // 同步调休变动日志（按日期 + 状态记录）
     updateCompLog(rec, old);
-    // 法定假当天有上下班打卡默认视为「上班拿钱」(-1)，清空打卡则恢复「休息」；已选「加班调休」的保持不变
+    // 法定假当天：有打卡时按用户所选「拿工资」或「算调休」记录；清空打卡则恢复「休息」
     var holInfo = holidayDayInfo(date);
+    var holPayMsg = '';
     if(holInfo){
       if(!holInfo.holiday.marks) holInfo.holiday.marks = {};
       if(start || end){
-        if(!holInfo.holiday.marks[date] || holInfo.holiday.marks[date] === 'rest') holInfo.holiday.marks[date] = 'paid';
+        holInfo.holiday.marks[date] = selectedHolPay === 'comp' ? 'comp' : 'paid';
+        holPayMsg = holInfo.holiday.marks[date] === 'comp' ? '· 算调休 +1' : '· 拿工资';
       } else {
         holInfo.holiday.marks[date] = 'rest';
       }
@@ -994,7 +1060,7 @@ body{display:flex;align-items:center;justify-content:center}
       if(oldHol && oldHol.holiday.marks) oldHol.holiday.marks[old.date] = 'rest';
     }
     save(); closeSheet(); renderAll();
-    var msg = old ? '已更新记录' : '已保存记录';
+    var msg = (old ? '已更新记录' : '已保存记录') + (holPayMsg ? ' ' + holPayMsg : '');
 
     // 云端同步：只要上班/下班时间为空字符串，就必定先 POST /api/delete 删除对应 type；
     // 全部删除与上传都 await 完成后，才提示保存成功，避免刷新时 fetch 被中断或拉回旧值
@@ -1095,13 +1161,13 @@ body{display:flex;align-items:center;justify-content:center}
     var s = holidaySummary();
     document.getElementById('holidayRemain').textContent = s.remain;
     document.getElementById('holidayBaseShow').textContent = s.base;
-    document.getElementById('holidayStatShow').textContent = s.statutory;
-    document.getElementById('holidayDeltaShow').textContent = '-' + s.paid + ' / +' + s.comp;
+    document.getElementById('holidayStatShow').textContent = s.overtime;
+    document.getElementById('holidayDeltaShow').textContent = '+' + s.comp;
     document.getElementById('inputHolidayBase').value = s.base;
     var box = document.getElementById('holidayList');
     var list = db.holidays || [];
     if(!list.length){
-      box.innerHTML = '<div class="log-box"><div class="t">还没有法定假期</div><div class="d">例如添加「元旦」起始 2027-01-01、天数 3，<br>默认 3 天休息；某天上班拿钱 -1，加班调休 +1。</div></div>';
+      box.innerHTML = '<div class="log-box"><div class="t">还没有法定假期</div><div class="d">例如添加「元旦」起始 2027-01-01、天数 3，<br>默认 3 天休息；上班可选拿工资或算调休（每天 +1 天调休）。</div></div>';
       return;
     }
     box.innerHTML = list.map(function(h){
@@ -1114,15 +1180,19 @@ body{display:flex;align-items:center;justify-content:center}
           '<div class="hol-day-label">'+esc(ds.slice(5))+'<small>'+WEEKDAYS[d.getDay()]+'</small></div>' +
           '<div class="hol-chips">' +
             '<button class="hol-chip'+(m === 'rest' ? ' active' : '')+'" data-hid="'+esc(h.id)+'" data-date="'+ds+'" data-mark="rest">休息</button>' +
-            '<button class="hol-chip paid'+(m === 'paid' ? ' active' : '')+'" data-hid="'+esc(h.id)+'" data-date="'+ds+'" data-mark="paid">上班拿钱</button>' +
-            '<button class="hol-chip comp'+(m === 'comp' ? ' active' : '')+'" data-hid="'+esc(h.id)+'" data-date="'+ds+'" data-mark="comp">加班调休</button>' +
+            '<button class="hol-chip paid'+(m === 'paid' ? ' active' : '')+'" data-hid="'+esc(h.id)+'" data-date="'+ds+'" data-mark="paid">拿工资</button>' +
+            '<button class="hol-chip comp'+(m === 'comp' ? ' active' : '')+'" data-hid="'+esc(h.id)+'" data-date="'+ds+'" data-mark="comp">算调休</button>' +
           '</div>' +
         '</div>';
       }).join('');
       return '<div class="hol-card">' +
         '<div class="hol-head"><div><div class="hol-name">'+esc(h.name)+' · '+dates.length+'天</div>' +
         '<div class="hol-range">'+esc(h.start)+' ~ '+esc(end)+'</div></div>' +
-        '<button class="hol-del" data-del="'+esc(h.id)+'">删除</button></div>' + rows +
+        '<div class="hol-head-actions">' +
+          '<button class="hol-bulk" data-bulk="paid" data-hid="'+esc(h.id)+'">全拿工资</button>' +
+          '<button class="hol-bulk comp" data-bulk="comp" data-hid="'+esc(h.id)+'">全算调休</button>' +
+          '<button class="hol-del" data-del="'+esc(h.id)+'">删除</button>' +
+        '</div></div>' + rows +
       '</div>';
     }).join('');
   }
@@ -1269,6 +1339,20 @@ body{display:flex;align-items:center;justify-content:center}
       var did = del.dataset.del;
       db.holidays = (db.holidays || []).filter(function(h){ return h.id !== did; });
       save(); renderAll(); renderHoliday(); toast('已删除假期');
+      return;
+    }
+    var bulk = e.target.closest('[data-bulk]');
+    if(bulk){
+      var bid = bulk.dataset.bulk, hid = bulk.dataset.hid;
+      for(var k=0;k<(db.holidays || []).length;k++){
+        if(db.holidays[k].id === hid){
+          if(!db.holidays[k].marks) db.holidays[k].marks = {};
+          holidayDates(db.holidays[k]).forEach(function(ds){ db.holidays[k].marks[ds] = bid; });
+          break;
+        }
+      }
+      save(); renderAll(); renderHoliday();
+      toast(bid === 'comp' ? '整段已算调休（每天 +1 天）' : '整段已按拿工资记');
       return;
     }
     var chip = e.target.closest('[data-mark]'); if(!chip) return;
