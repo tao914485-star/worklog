@@ -1409,7 +1409,8 @@ body{display:flex;align-items:center;justify-content:center}
   });
 
   // ---------- 水印打卡相机（照片仅本地生成，不上传） ----------
-  var camState = {stream:null, status:'上班打卡', place:'定位获取中/点击手动输入', timer:null, blob:null, url:null, geoEdited:false};
+  var CAM_PLACE_KEY = 'worklog_camera_place';
+  var camState = {stream:null, status:'上班打卡', place:'定位获取中/点击手动输入', timer:null, blob:null, url:null, geoEdited:false, manualPlace:'', coords:'', geoError:''};
   var camPad = function(n){ return n < 10 ? '0' + n : '' + n; };
   var WEEK_CN = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
   function renderCamWatermark(){
@@ -1438,35 +1439,32 @@ body{display:flex;align-items:center;justify-content:center}
     document.getElementById('camBottom').style.display = '';
   }
   function requestCamGeo(){
-    camState.place = '定位获取中/点击手动输入';
+    try{ camState.manualPlace = localStorage.getItem(CAM_PLACE_KEY) || ''; }catch(e){ camState.manualPlace = ''; }
     camState.geoEdited = false;
+    camState.coords = '';
+    camState.geoError = '';
+    camState.place = camState.manualPlace || '定位获取中/点击手动输入';
     renderCamWatermark();
-    if(!navigator.geolocation) return;
+    if(!navigator.geolocation){
+      camState.geoError = '定位失败：当前浏览器不支持 geolocation（点击手动输入）';
+      if(!camState.geoEdited && !camState.manualPlace){ camState.place = camState.geoError; renderCamWatermark(); }
+      return;
+    }
     navigator.geolocation.getCurrentPosition(function(pos){
-      if(camState.geoEdited) return;
       var lat = pos.coords.latitude, lng = pos.coords.longitude;
-      camState.place = '定位获取中/点击手动输入';
+      camState.coords = lat.toFixed(6) + ', ' + lng.toFixed(6);
+      if(!camState.geoEdited && !camState.manualPlace) camState.place = camState.coords;
       renderCamWatermark();
-      fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lng + '&zoom=18&addressdetails=1&accept-language=zh-CN')
-        .then(function(r){ return r.ok ? r.json() : null; })
-        .then(function(j){
-          if(camState.geoEdited) return;
-          if(j && j.display_name){
-            var a = j.address || {};
-            camState.place = [a.city || a.town || a.county || '', a.district || '', a.road || a.suburb || '', a.house_number || ''].filter(Boolean).join('') || j.display_name;
-          } else {
-            camState.place = lat.toFixed(5) + ', ' + lng.toFixed(5);
-          }
-          renderCamWatermark();
-        })
-        .catch(function(){
-          if(camState.geoEdited) return;
-          camState.place = lat.toFixed(5) + ', ' + lng.toFixed(5);
-          renderCamWatermark();
-        });
-    }, function(){
-      if(!camState.geoEdited){ camState.place = '定位获取中/点击手动输入'; renderCamWatermark(); }
-    }, {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
+    }, function(err){
+      var reason = err && err.code === 1 ? '用户拒绝授权'
+                 : err && err.code === 2 ? '位置不可用'
+                 : err && err.code === 3 ? '定位超时'
+                 : '未知错误';
+      var code = err && err.code != null ? err.code : '无';
+      var msg = err && err.message ? err.message : '无详细信息';
+      camState.geoError = '定位失败(' + code + ')：' + reason + '｜' + msg + '（点击手动输入）';
+      if(!camState.geoEdited){ camState.place = camState.geoError; renderCamWatermark(); }
+    }, {enableHighAccuracy:false, timeout:10000, maximumAge:60000});
   }
   async function startCamera(){
     stopCamera();
@@ -1621,8 +1619,17 @@ body{display:flex;align-items:center;justify-content:center}
     renderCamWatermark();
   });
   document.getElementById('wmPlace').addEventListener('click', function(){
-    var v = window.prompt('输入打卡地点', camState.place === '定位获取中/点击手动输入' ? '' : camState.place);
-    if(v != null){ camState.geoEdited = true; camState.place = v.trim() || '定位获取中/点击手动输入'; renderCamWatermark(); }
+    var def = camState.manualPlace || (camState.place.indexOf('定位失败(') === 0 || camState.place === '定位获取中/点击手动输入' ? '' : camState.place);
+    var v = window.prompt('输入打卡地点（会记住为下次默认地址）', def);
+    if(v == null) return;
+    camState.geoEdited = true;
+    camState.manualPlace = v.trim();
+    try{
+      if(camState.manualPlace) localStorage.setItem(CAM_PLACE_KEY, camState.manualPlace);
+      else localStorage.removeItem(CAM_PLACE_KEY);
+    }catch(e){}
+    camState.place = camState.manualPlace || camState.coords || camState.geoError || '定位获取中/点击手动输入';
+    renderCamWatermark();
   });
   document.addEventListener('visibilitychange', function(){
     if(document.hidden && currentSheet && currentSheet.id === 'sheetCamera') stopCamera();
