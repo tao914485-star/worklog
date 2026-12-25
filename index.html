@@ -138,8 +138,15 @@ body{display:flex;align-items:center;justify-content:center}
 .cal-nav{display:flex;align-items:center;gap:8px}
 .cal-arrow{
   width:36px;height:36px;border:0;border-radius:50%;background:var(--card);color:#333;
-  display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0;line-height:0;padding:0;
 }
+/* 用 CSS 画箭头，避免字体基线导致上下偏移 */
+.cal-arrow::before{
+  content:'';display:block;width:9px;height:9px;box-sizing:border-box;
+  border-left:2px solid #333;border-bottom:2px solid #333;
+}
+.cal-arrow#btnPrev::before{transform:rotate(45deg)}
+.cal-arrow#btnNext::before{transform:rotate(-135deg)}
 .cal-arrow:active{background:#e6e6ea}
 .today-btn{
   height:36px;padding:0 14px;border:0;border-radius:18px;background:var(--card);
