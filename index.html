@@ -125,6 +125,8 @@ body{display:flex;align-items:center;justify-content:center}
 .rec-time{font-size:12px;color:#66666c;min-width:38px;text-align:right}
 .rec-time.running{color:var(--blue);font-style:italic}
 .rec-row.holiday-row .rec-time{color:var(--blue);font-weight:600}
+.rec-row.holiday-row .rec-dur{color:var(--blue)}
+.rec-row.holiday-row .rec-dur.short{color:var(--red)}
 .rec-dur{font-size:14px;font-weight:700;min-width:50px;text-align:right;color:var(--text)}
 .rec-dur.empty{color:var(--sub);font-weight:500}
 .rec-dur.short{color:var(--red)}
@@ -862,7 +864,8 @@ body{display:flex;align-items:center;justify-content:center}
       var h = durationOf(r);
       var short = h != null && h < STD_HOURS;
       var holInfo = holidayDayInfo(r.date);
-      var dotColor = h == null ? (holInfo ? 'var(--blue)' : 'var(--sub-2)') : (short ? 'var(--red)' : esc(st.color));
+      // 法定假当天上班统一用主题蓝（圆点/时间），不随状态色或是否打下班卡变化
+      var dotColor = holInfo ? 'var(--blue)' : (h == null ? 'var(--sub-2)' : (short ? 'var(--red)' : esc(st.color)));
       var running = r.start && !r.end;
       var endShow = r.end || (running ? expectedEnd(r.start) : '');
       var durHtml = h != null ? h.toFixed(2) + 'h' : '-';
