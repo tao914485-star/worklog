@@ -124,6 +124,7 @@ body{display:flex;align-items:center;justify-content:center}
 .rec-right{display:flex;align-items:baseline;gap:12px;font-variant-numeric:tabular-nums}
 .rec-time{font-size:12px;color:#66666c;min-width:38px;text-align:right}
 .rec-time.running{color:var(--blue);font-style:italic}
+.rec-row.holiday-row .rec-time{color:var(--blue);font-weight:600}
 .rec-dur{font-size:14px;font-weight:700;min-width:50px;text-align:right;color:var(--text)}
 .rec-dur.empty{color:var(--sub);font-weight:500}
 .rec-dur.short{color:var(--red)}
@@ -860,15 +861,15 @@ body{display:flex;align-items:center;justify-content:center}
       var st = stateById(r.status);
       var h = durationOf(r);
       var short = h != null && h < STD_HOURS;
-      var dotColor = h == null ? 'var(--sub-2)' : (short ? 'var(--red)' : esc(st.color));
+      var holInfo = holidayDayInfo(r.date);
+      var dotColor = h == null ? (holInfo ? 'var(--blue)' : 'var(--sub-2)') : (short ? 'var(--red)' : esc(st.color));
       var running = r.start && !r.end;
       var endShow = r.end || (running ? expectedEnd(r.start) : '');
       var durHtml = h != null ? h.toFixed(2) + 'h' : '-';
-      var holInfo = holidayDayInfo(r.date);
       var holTag = holInfo && holInfo.mark === 'paid' ? '<span class="rest-tag" style="background:#fff1f1;color:var(--red)">拿3倍</span>'
                  : holInfo && holInfo.mark === 'comp' ? '<span class="rest-tag holiday">加' + HOL_COMP_DAYS + '天</span>'
                  : holInfo && holInfo.mark === 'comp1' ? '<span class="rest-tag holiday">加1天</span>' : '';
-      return '<div class="rec-row" data-id="'+esc(r.id)+'">' +
+      return '<div class="rec-row'+(holInfo ? ' holiday-row' : '')+'" data-id="'+esc(r.id)+'">' +
         '<div class="rec-left">' +
           '<span class="dot" style="background:'+dotColor+'"></span>' +
           '<div><span class="rec-date">'+esc(r.date.slice(5))+'</span><span class="rec-wd">'+WEEKDAYS[d.getDay()]+'</span>' +
