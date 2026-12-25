@@ -228,40 +228,6 @@ body{display:flex;align-items:center;justify-content:center}
   display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px;line-height:1;
 }
 .close-btn:active{background:#e6e6ea}
-/* 水印打卡相机 */
-.cam-sheet{position:fixed;inset:0;z-index:60;background:#000;color:#fff;padding:0;border-radius:0;transform:translateY(100%);max-height:none;display:flex;flex-direction:column}
-.cam-sheet.show{transform:translateY(0)}
-.cam-top{position:absolute;top:0;left:0;right:0;padding:calc(18px + env(safe-area-inset-top)) 20px 14px;display:flex;align-items:center;justify-content:space-between;z-index:3;background:linear-gradient(rgba(0,0,0,.5),transparent)}
-.cam-top h2{margin:0;font-size:17px;font-weight:650;letter-spacing:.2px}
-.cam-close{width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.cam-stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#000}
-#camVideo{width:100%;height:100%;object-fit:cover;display:block}
-.cam-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:14px;color:#ddd;line-height:1.7}
-.cam-watermark{position:absolute;left:16px;bottom:18px;width:min(250px,calc(100% - 32px));padding:13px 15px 12px;border-radius:14px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.65);box-shadow:0 6px 22px rgba(0,0,0,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#1c1c1e;z-index:2}
-.wm-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-.wm-brand{font-size:11px;font-weight:750;letter-spacing:.3px;color:#333}
-.wm-status{font-size:10px;font-weight:700;color:#007aff;background:rgba(0,122,255,.12);border-radius:6px;padding:3px 7px;cursor:pointer}
-.wm-status:active{opacity:.6}
-.wm-clock{display:flex;align-items:baseline;line-height:1.1;margin-bottom:3px}
-.wm-clock b{font-size:32px;font-weight:750;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
-.wm-clock small{font-size:14px;font-weight:600;margin-left:2px;color:#555;font-variant-numeric:tabular-nums}
-.wm-date{font-size:11px;color:#444;margin-bottom:7px}
-.wm-place{font-size:11px;color:#333;line-height:1.45;word-break:break-all;cursor:pointer;border-top:1px solid rgba(0,0,0,.08);padding-top:6px}
-.wm-place:active{opacity:.6}
-.cam-bottom{position:relative;flex:0 0 auto;padding:14px 20px calc(24px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;background:linear-gradient(transparent,rgba(0,0,0,.55))}
-.cam-shutter{width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:transparent;padding:4px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.cam-shutter span{width:100%;height:100%;border-radius:50%;background:#fff;display:block;transition:transform .12s}
-.cam-shutter:active span{transform:scale(.86)}
-.cam-preview{flex:1;min-height:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(60px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
-.cam-preview.show{display:flex}
-.cam-preview img{max-width:100%;max-height:calc(100% - 96px);object-fit:contain;border-radius:10px;display:block}
-.cam-hint{font-size:12px;color:#b9b9be;margin:10px 0 18px;text-align:center}
-.cam-actions{display:flex;gap:10px;width:100%;max-width:360px}
-.cam-actions button{flex:1;height:44px;border:0;border-radius:12px;font-size:14px;font-weight:650;font-family:inherit;cursor:pointer}
-.cam-btn-retake{background:rgba(255,255,255,.16);color:#fff}
-.cam-btn-save{background:#007aff;color:#fff}
-.cam-btn-close{background:rgba(255,255,255,.16);color:#fff}
-.cam-actions button:active{opacity:.8}
 .field{margin-bottom:18px}
 .field-label{display:block;font-size:12px;color:var(--sub);margin-bottom:8px}
 .label-row{display:flex;align-items:center;justify-content:space-between;gap:4px}
@@ -396,9 +362,6 @@ body{display:flex;align-items:center;justify-content:center}
     <header class="topbar">
       <h1>WorkLitao</h1>
       <div class="tools">
-        <button class="icon-btn" id="btnCamera" title="水印打卡相机" aria-label="水印打卡相机">
-          <svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg>
-        </button>
         <button class="icon-btn" id="btnRefresh" title="刷新">
           <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
         </button>
@@ -550,31 +513,6 @@ body{display:flex;align-items:center;justify-content:center}
     <div class="menu-item" id="btnReset"><span>恢复示例数据</span><span class="hint">重置为初始演示记录</span></div>
     <div class="menu-item" id="btnOpenHoliday"><span>假期管理</span><span class="hint">法定假与拿钱/调休</span></div>
     <input type="file" id="fileImport" accept="application/json,.json" style="display:none">
-  </div>
-
-  <!-- 水印打卡相机 -->
-  <div class="sheet cam-sheet" id="sheetCamera">
-    <div class="cam-top"><h2>水印打卡相机</h2><button class="cam-close" id="btnCamClose" aria-label="关闭">×</button></div>
-    <div class="cam-stage" id="camStage">
-      <video id="camVideo" playsinline autoplay muted></video>
-      <div class="cam-error" id="camError">无法打开后置摄像头<br>请检查浏览器相机权限后重试</div>
-      <div class="cam-watermark" id="camWatermark">
-        <div class="wm-head"><span class="wm-brand" id="wmBrand">WorkLitao</span><span class="wm-status" id="wmStatus">上班打卡</span></div>
-        <div class="wm-clock"><b id="wmClock">00:00</b><small id="wmSec">:00</small></div>
-        <div class="wm-date" id="wmDate"></div>
-        <div class="wm-place" id="wmPlace">定位获取中/点击手动输入</div>
-      </div>
-    </div>
-    <div class="cam-bottom" id="camBottom"><button class="cam-shutter" id="btnCamShutter" aria-label="拍照"><span></span></button></div>
-    <div class="cam-preview" id="camPreview">
-      <img id="camResultImg" alt="水印打卡照片">
-      <div class="cam-hint">也可长按图片直接存储到相册</div>
-      <div class="cam-actions">
-        <button class="cam-btn-retake" id="btnCamRetake">重拍</button>
-        <button class="cam-btn-save" id="btnCamSave">保存图片</button>
-        <button class="cam-btn-close" id="btnCamPreviewClose">关闭</button>
-      </div>
-    </div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -1063,7 +1001,6 @@ body{display:flex;align-items:center;justify-content:center}
     currentSheet.classList.add('show');
   }
   function closeSheet(immediate){
-    if(currentSheet && currentSheet.id === 'sheetCamera' && typeof stopCamera === 'function') stopCamera();
     if(currentSheet) currentSheet.classList.remove('show');
     document.getElementById('overlay').classList.remove('show');
     currentSheet = null;
@@ -1406,233 +1343,6 @@ body{display:flex;align-items:center;justify-content:center}
     db.records.forEach(function(r){ if(r.status === editingStatusId) r.status = db.states[0].id; });
     if(selectedStatus === editingStatusId) selectedStatus = db.states[0].id;
     save(); closeSheet(); renderAll(); renderSettings(); toast('状态已删除');
-  });
-
-  // ---------- 水印打卡相机（照片仅本地生成，不上传） ----------
-  var CAM_PLACE_KEY = 'worklog_camera_place';
-  var camState = {stream:null, status:'上班打卡', place:'定位获取中/点击手动输入', timer:null, blob:null, url:null, geoEdited:false, manualPlace:'', coords:'', geoError:''};
-  var camPad = function(n){ return n < 10 ? '0' + n : '' + n; };
-  var WEEK_CN = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
-  function renderCamWatermark(){
-    var now = new Date();
-    document.getElementById('wmClock').textContent = camPad(now.getHours()) + ':' + camPad(now.getMinutes());
-    document.getElementById('wmSec').textContent = ':' + camPad(now.getSeconds());
-    document.getElementById('wmDate').textContent = now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日 ' + WEEK_CN[now.getDay()];
-    document.getElementById('wmStatus').textContent = camState.status;
-    document.getElementById('wmPlace').textContent = camState.place;
-  }
-  function stopCamera(){
-    if(camState.timer){ clearInterval(camState.timer); camState.timer = null; }
-    if(camState.stream){
-      camState.stream.getTracks().forEach(function(t){ t.stop(); });
-      camState.stream = null;
-    }
-    var v = document.getElementById('camVideo');
-    if(v) v.srcObject = null;
-  }
-  function clearCamPreview(){
-    if(camState.url){ URL.revokeObjectURL(camState.url); camState.url = null; }
-    camState.blob = null;
-    document.getElementById('camResultImg').removeAttribute('src');
-    document.getElementById('camPreview').classList.remove('show');
-    document.getElementById('camStage').style.display = '';
-    document.getElementById('camBottom').style.display = '';
-  }
-  function requestCamGeo(){
-    try{ camState.manualPlace = localStorage.getItem(CAM_PLACE_KEY) || ''; }catch(e){ camState.manualPlace = ''; }
-    camState.geoEdited = false;
-    camState.coords = '';
-    camState.geoError = '';
-    camState.place = camState.manualPlace || '定位获取中/点击手动输入';
-    renderCamWatermark();
-    if(!navigator.geolocation){
-      camState.geoError = '定位失败：当前浏览器不支持 geolocation（点击手动输入）';
-      if(!camState.geoEdited && !camState.manualPlace){ camState.place = camState.geoError; renderCamWatermark(); }
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(function(pos){
-      var lat = pos.coords.latitude, lng = pos.coords.longitude;
-      camState.coords = lat.toFixed(6) + ', ' + lng.toFixed(6);
-      if(!camState.geoEdited && !camState.manualPlace) camState.place = camState.coords;
-      renderCamWatermark();
-    }, function(err){
-      var reason = err && err.code === 1 ? '用户拒绝授权'
-                 : err && err.code === 2 ? '位置不可用'
-                 : err && err.code === 3 ? '定位超时'
-                 : '未知错误';
-      var code = err && err.code != null ? err.code : '无';
-      var msg = err && err.message ? err.message : '无详细信息';
-      camState.geoError = '定位失败(' + code + ')：' + reason + '｜' + msg + '（点击手动输入）';
-      if(!camState.geoEdited){ camState.place = camState.geoError; renderCamWatermark(); }
-    }, {enableHighAccuracy:false, timeout:10000, maximumAge:60000});
-  }
-  async function startCamera(){
-    stopCamera();
-    var video = document.getElementById('camVideo');
-    var errBox = document.getElementById('camError');
-    errBox.style.display = 'none';
-    video.style.display = '';
-    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-      errBox.style.display = 'flex'; return;
-    }
-    var stream = null;
-    try{
-      stream = await navigator.mediaDevices.getUserMedia({
-        video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}},
-        audio:false
-      });
-    }catch(e){
-      try{ stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false}); }
-      catch(e2){ errBox.style.display = 'flex'; return; }
-    }
-    if(!currentSheet || currentSheet.id !== 'sheetCamera'){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
-    camState.stream = stream;
-    video.srcObject = stream;
-    video.playsInline = true;
-    video.setAttribute('playsinline', '');
-    video.setAttribute('autoplay', '');
-    try{ await video.play(); }catch(e){}
-  }
-  function openCamera(){
-    camState.status = '上班打卡';
-    openSheet('sheetCamera');
-    clearCamPreview();
-    renderCamWatermark();
-    camState.timer = setInterval(renderCamWatermark, 1000);
-    requestCamGeo();
-    startCamera();
-  }
-  function canvasRoundRect(ctx, x, y, w, h, r){
-    ctx.beginPath();
-    if(ctx.roundRect){ ctx.roundRect(x, y, w, h, r); }
-    else{
-      ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
-      ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
-    }
-  }
-  function drawCanvasText(ctx, text, x, y, font, color, maxWidth, maxLines){
-    ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    var lines = [], line = '';
-    for(var i=0;i<text.length;i++){
-      var test = line + text[i];
-      if(ctx.measureText(test).width > maxWidth && line){ lines.push(line); line = text[i]; }
-      else line = test;
-    }
-    if(line) lines.push(line);
-    if(maxLines && lines.length > maxLines){ lines = lines.slice(0, maxLines); lines[maxLines-1] = lines[maxLines-1].slice(0,-1) + '…'; }
-    var lh = parseInt(font,10) * 1.45;
-    lines.forEach(function(t, idx){ ctx.fillText(t, x, y + idx * lh); });
-  }
-  function captureCameraPhoto(){
-    var video = document.getElementById('camVideo');
-    var stage = document.getElementById('camStage');
-    if(!video.videoWidth || !video.videoHeight){ toast('摄像头尚未就绪'); return; }
-    renderCamWatermark();
-    var vw = video.videoWidth, vh = video.videoHeight;
-    var stageW = stage.clientWidth, stageH = stage.clientHeight;
-    var stageRatio = stageW / stageH, videoRatio = vw / vh;
-    var sx = 0, sy = 0, sw = vw, sh = vh;
-    if(videoRatio > stageRatio){ sw = vh * stageRatio; sx = (vw - sw) / 2; }
-    else{ sh = vw / stageRatio; sy = (vh - sh) / 2; }
-    var canvas = document.createElement('canvas');
-    canvas.width = Math.round(sw);
-    canvas.height = Math.round(sh);
-    var ctx = canvas.getContext('2d');
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-    var scale = canvas.width / stageW;
-    var stageRect = stage.getBoundingClientRect();
-    function rel(el){
-      var r = el.getBoundingClientRect();
-      return {x:(r.left - stageRect.left)*scale, y:(r.top - stageRect.top)*scale, w:r.width*scale, h:r.height*scale};
-    }
-    function fontOf(el){
-      var cs = getComputedStyle(el);
-      return (cs.fontWeight || '400') + ' ' + (parseFloat(cs.fontSize)*scale) + 'px ' + (cs.fontFamily || 'system-ui');
-    }
-    // 左下角水印卡片（与实时预览一致）
-    var card = rel(document.getElementById('camWatermark'));
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 22*scale; ctx.shadowOffsetY = 6*scale;
-    canvasRoundRect(ctx, card.x, card.y, card.w, card.h, 14*scale);
-    ctx.fillStyle = 'rgba(255,255,255,.80)'; ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.lineWidth = 1*scale; ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.stroke();
-    var brand = document.getElementById('wmBrand'), status = document.getElementById('wmStatus');
-    var clock = document.getElementById('wmClock'), sec = document.getElementById('wmSec');
-    var date = document.getElementById('wmDate'), place = document.getElementById('wmPlace');
-    var rb = rel(brand), rs = rel(status), rc = rel(clock), rse = rel(sec), rd = rel(date), rp = rel(place);
-    canvasRoundRect(ctx, rs.x, rs.y, rs.w, rs.h, 6*scale);
-    ctx.fillStyle = 'rgba(0,122,255,.12)'; ctx.fill();
-    ctx.fillStyle = '#007aff'; ctx.font = fontOf(status); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(status.textContent, rs.x + rs.w/2, rs.y + rs.h/2 + .5*scale);
-    drawCanvasText(ctx, brand.textContent, rb.x, rb.y + rb.h/2, fontOf(brand), '#333', rb.w);
-    drawCanvasText(ctx, clock.textContent, rc.x, rc.y + rc.h/2, fontOf(clock), '#1c1c1e', rc.w);
-    drawCanvasText(ctx, sec.textContent, rse.x, rse.y + rse.h/2, fontOf(sec), '#555', rse.w);
-    drawCanvasText(ctx, date.textContent, rd.x, rd.y + rd.h/2, fontOf(date), '#444', rd.w);
-    ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1*scale;
-    ctx.beginPath(); ctx.moveTo(rp.x, rp.y - 6*scale); ctx.lineTo(rp.x + rp.w, rp.y - 6*scale); ctx.stroke();
-    drawCanvasText(ctx, place.textContent, rp.x, rp.y + 7*scale, fontOf(place), '#333', rp.w, 2);
-    ctx.restore();
-    stopCamera();
-    canvas.toBlob(function(blob){
-      if(!blob){ toast('生成图片失败'); return; }
-      camState.blob = blob;
-      if(camState.url) URL.revokeObjectURL(camState.url);
-      camState.url = URL.createObjectURL(blob);
-      document.getElementById('camResultImg').src = camState.url;
-      document.getElementById('camStage').style.display = 'none';
-      document.getElementById('camBottom').style.display = 'none';
-      document.getElementById('camPreview').classList.add('show');
-    }, 'image/jpeg', 0.94);
-  }
-  function downloadCamPhoto(){
-    if(!camState.blob) return;
-    var url = URL.createObjectURL(camState.blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = 'WorkLitao_' + todayStr() + '_' + camPad(new Date().getHours()) + camPad(new Date().getMinutes()) + camPad(new Date().getSeconds()) + '.jpg';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
-  }
-  async function saveCamPhoto(){
-    if(!camState.blob) return;
-    var file = new File([camState.blob], 'WorkLitao_' + todayStr() + '.jpg', {type:'image/jpeg'});
-    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-      try{
-        await navigator.share({files:[file], title:'WorkLitao 水印打卡'});
-        return;
-      }catch(e){
-        if(e && e.name === 'AbortError') return; // 用户取消原生分享，不触发下载
-      }
-    }
-    downloadCamPhoto();
-    toast('已开始下载图片');
-  }
-  document.getElementById('btnCamera').addEventListener('click', openCamera);
-  document.getElementById('btnCamClose').addEventListener('click', function(){ closeSheet(); });
-  document.getElementById('btnCamShutter').addEventListener('click', captureCameraPhoto);
-  document.getElementById('btnCamRetake').addEventListener('click', function(){ clearCamPreview(); renderCamWatermark(); startCamera(); });
-  document.getElementById('btnCamSave').addEventListener('click', saveCamPhoto);
-  document.getElementById('btnCamPreviewClose').addEventListener('click', function(){ closeSheet(); });
-  document.getElementById('wmStatus').addEventListener('click', function(){
-    camState.status = camState.status === '上班打卡' ? '下班打卡' : '上班打卡';
-    renderCamWatermark();
-  });
-  document.getElementById('wmPlace').addEventListener('click', function(){
-    var def = camState.manualPlace || (camState.place.indexOf('定位失败(') === 0 || camState.place === '定位获取中/点击手动输入' ? '' : camState.place);
-    var v = window.prompt('输入打卡地点（会记住为下次默认地址）', def);
-    if(v == null) return;
-    camState.geoEdited = true;
-    camState.manualPlace = v.trim();
-    try{
-      if(camState.manualPlace) localStorage.setItem(CAM_PLACE_KEY, camState.manualPlace);
-      else localStorage.removeItem(CAM_PLACE_KEY);
-    }catch(e){}
-    camState.place = camState.manualPlace || camState.coords || camState.geoError || '定位获取中/点击手动输入';
-    renderCamWatermark();
-  });
-  document.addEventListener('visibilitychange', function(){
-    if(document.hidden && currentSheet && currentSheet.id === 'sheetCamera') stopCamera();
   });
 
   // ---------- topbar & tabs ----------
