@@ -69,6 +69,14 @@ body{display:flex;align-items:center;justify-content:center}
 .stat.extra b{color:var(--green)}
 .stat.extra{color:var(--green);border-left:1px solid #e4e4e8;padding-left:16px}
 .stat.extra.negative b{color:var(--red)}
+.holiday-note{
+  margin:8px 20px 0;background:var(--card);border-radius:14px;
+  padding:11px 16px;font-size:14px;color:var(--text);text-align:center;
+  font-weight:600;flex:0 0 auto;cursor:pointer;letter-spacing:.2px;
+  transition:background .15s;
+}
+.holiday-note:active{background:#ececf0}
+.holiday-note b{font-size:17px;font-weight:750;color:var(--blue);margin:0 2px}
 .divider{height:1px;background:var(--line);margin:18px 0 0}
 /* views */
 .view{display:none;padding:16px 20px 110px}
@@ -305,6 +313,7 @@ body{display:flex;align-items:center;justify-content:center}
     </div>
 
     <div class="stats" id="statsBar"></div>
+    <div class="holiday-note" id="holidayNote">我假期还剩<b>5</b>天没有调休</div>
     <div class="divider"></div>
 
     <div class="scroll">
@@ -431,6 +440,7 @@ body{display:flex;align-items:center;justify-content:center}
   'use strict';
   var KEY = 'worklog_mobile_v2';
   var STD_HOURS = 9; // 每日标准工时，用于计算额外工时
+  var HOLIDAY_LEFT_DAYS = 5; // 假期剩余天数（不含调休）
   var WEEKDAYS = ['周日','周一','周二','周三','周四','周五','周六'];
   var COLORS = ['#34c759','#ff9f0a','#007aff','#af52de','#ff3b30','#5ac8fa','#8e8e93','#111114'];
 
@@ -615,6 +625,7 @@ body{display:flex;align-items:center;justify-content:center}
       '<div class="stat"><b>'+total.toFixed(2)+'</b><span>总工时</span></div>' +
       '<div class="stat"><b>'+avg.toFixed(2)+'</b><span>均/天</span></div>' +
       '<div class="stat extra'+(extra < 0 ? ' negative' : '')+'"><b>'+extraTxt+'</b><span>额外</span></div>';
+    document.getElementById('holidayNote').innerHTML = '我假期还剩<b>' + HOLIDAY_LEFT_DAYS + '</b>天没有调休';
   }
 
   // ---------- list (仅当前月份) ----------
@@ -1017,6 +1028,9 @@ body{display:flex;align-items:center;justify-content:center}
     renderAll();
   }
   document.getElementById('statsBar').addEventListener('click', function(){
+    renderComp(); openSheet('sheetComp');
+  });
+  document.getElementById('holidayNote').addEventListener('click', function(){
     renderComp(); openSheet('sheetComp');
   });
   document.getElementById('btnRefresh').addEventListener('click', function(){
