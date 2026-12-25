@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>WorkLitao</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="WorkLitao">
 <style>
 :root{
   --bg:#ffffff;
@@ -1081,6 +1084,13 @@ body{display:flex;align-items:center;justify-content:center}
       for(var i=0;i<db.records.length;i++) if(db.records[i].id === editingId){ old = db.records[i]; break; }
     }
     var rec = old || {id:'r_' + Date.now() + '_' + Math.floor(Math.random()*1000)};
+    // 防止编辑日期产生同天重复记录：同一天若已存在另一条记录，先移除旧的那条
+    for(var di=db.records.length-1; di>=0; di--){
+      var dr = db.records[di];
+      if(dr.date === date && (!old || dr.id !== old.id)){
+        db.records.splice(di, 1);
+      }
+    }
     rec.date = date; rec.start = start; rec.end = end; rec.status = selectedStatus; rec.note = note;
     // 标记本地手动修改的字段与时间，云端同步时以本地最新修改为准（含手动清空）
     var manualAt = Date.now();
@@ -1112,11 +1122,10 @@ body{display:flex;align-items:center;justify-content:center}
     save(); closeSheet(); renderAll();
     var msg = (old ? '已更新记录' : '已保存记录') + (holPayMsg ? ' ' + holPayMsg : '');
 
-    // 云端同步：只要上班/下班时间为空字符串，就必定先 POST /api/delete 删除对应 type；
-    // 全部删除与上传都 await 完成后，才提示保存成功，避免刷新时 fetch 被中断或拉回旧值
+    // 云端同步：仅当某字段原本有值、现在被清空时才 POST /api/delete，避免只改备注时发多余删除请求
     var cleared = [];
-    if(!start) cleared.push('start');
-    if(!end) cleared.push('end');
+    if(!start && old && old.start) cleared.push('start');
+    if(!end && old && old.end) cleared.push('end');
     var delDates = [date];
     if(old && old.date !== date) delDates.push(old.date);
     queueCloudWrite(function(){
@@ -1593,7 +1602,8 @@ body{display:flex;align-items:center;justify-content:center}
             if(authoritative) clears[field] = true;
             return;
           }
-          var canonicalIdx = field === 'start' ? 0 : 3;
+          // 规范键统一取 order 0：CLOUD_TYPES.end 只有 0/1/2，没有 3
+          var canonicalIdx = 0;
           var chosen = null;
           for(var i=0;i<vals.length;i++){
             if(vals[i].order === canonicalIdx){ chosen = vals[i]; break; }
@@ -1669,6 +1679,13 @@ body{display:flex;align-items:center;justify-content:center}
       var q = params.toString();
       window.history.replaceState({}, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
     }catch(e){}
+    // 打卡结果先回写云端，再去拉取（syncFromCloud 会排在写队列之后），避免被最近 7 天权威期清空
+    queueCloudWrite(function(){
+      lastManualSaveAt = Date.now();
+      return pushCloudPunch(today, rec.start, rec.end).then(function(){
+        lastManualSaveAt = Date.now();
+      });
+    }).catch(function(){});
   })();
 
   // 打开页面时自动同步今天的云端打卡记录
