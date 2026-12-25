@@ -123,6 +123,7 @@ body{display:flex;align-items:center;justify-content:center}
 .rec-row.has-countdown{flex-wrap:wrap;row-gap:0;min-height:68px;padding:12px 16px}
 .rec-countdown{flex:0 0 100%;text-align:right;font-size:11px;font-weight:600;color:var(--blue);letter-spacing:.1px;font-variant-numeric:tabular-nums;margin-top:4px}
 .rec-countdown.over{color:var(--green)}
+.rec-countdown .cd-k{color:var(--sub);font-weight:500}
 .rec-left{display:flex;align-items:center;gap:9px;min-width:0}
 .dot{width:6px;height:6px;border-radius:50%;flex:0 0 6px}
 .rec-date{font-size:14px;font-weight:600;color:var(--text);letter-spacing:-.1px}
@@ -702,8 +703,13 @@ body{display:flex;align-items:center;justify-content:center}
     var elapsed = (now.getHours()*60 + now.getMinutes()) - s;
     if(elapsed < 0) elapsed += 1440; // 跨零点
     var diff = STD_HOURS*60 - elapsed;
-    if(diff > 0) return {done:false, text:'距离下班还有 ' + fmtHM(diff)};
-    return {done:true, text:'已加班 +' + fmtHM(-diff)};
+    if(diff > 0) return {done:false, label:'距离下班还有', value:fmtHM(diff)};
+    return {done:true, label:'已加班', value:'+' + fmtHM(-diff)};
+  }
+  // 倒计时行 HTML：未满时「距离下班还有」为灰色，时长仍蓝色；加班整行绿色
+  function countdownHtml(info){
+    if(info.done) return esc(info.label + ' ' + info.value);
+    return '<span class="cd-k">' + esc(info.label) + '</span> ' + esc(info.value);
   }
 
   // ---------- 法定假与调休余额 ----------
@@ -898,7 +904,7 @@ body{display:flex;align-items:center;justify-content:center}
           '<span class="rec-time'+(running ? ' running' : '')+'">'+endShow+'</span>' +
           '<span class="rec-dur'+(h == null ? ' empty' : (short ? ' short' : ''))+'">'+durHtml+'</span>' +
         '</div>' +
-        (cd ? '<div class="rec-countdown'+(cd.done ? ' over' : '')+'" id="todayCountdown">'+esc(cd.text)+'</div>' : '') +
+        (cd ? '<div class="rec-countdown'+(cd.done ? ' over' : '')+'" id="todayCountdown">'+countdownHtml(cd)+'</div>' : '') +
       '</div>';
     }).join('');
   }
@@ -1642,8 +1648,9 @@ body{display:flex;align-items:center;justify-content:center}
     if(!el) return;
     var info = todayCountdownInfo();
     if(!info) return;
-    if(el.textContent !== info.text){
-      el.textContent = info.text;
+    var html = countdownHtml(info);
+    if(el.innerHTML !== html){
+      el.innerHTML = html;
       el.className = 'rec-countdown' + (info.done ? ' over' : '');
     }
   }, 60000);
