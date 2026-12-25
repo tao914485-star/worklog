@@ -684,10 +684,13 @@ body{display:flex;align-items:center;justify-content:center}
     var e = (s + STD_HOURS*60) % 1440;
     return pad(Math.floor(e/60)) + ':' + pad(e%60);
   }
-  // 今日预计下班倒计时：距离下班还有 Xh Ym / 已加班 +Xh Ym
+  // 今日预计下班倒计时：距离下班还有 7小时26分钟 / 已加班 +25分钟
   function fmtHM(totalMin){
     totalMin = Math.max(0, Math.round(totalMin));
-    return Math.floor(totalMin/60) + 'h ' + pad(totalMin%60) + 'm';
+    var hh = Math.floor(totalMin/60), mm = totalMin % 60;
+    if(hh && mm) return hh + '小时' + mm + '分钟';
+    if(hh) return hh + '小时';
+    return mm + '分钟';
   }
   function todayCountdownInfo(){
     var today = todayStr(), rec = null;
