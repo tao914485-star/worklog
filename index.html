@@ -648,6 +648,7 @@ body{display:flex;align-items:center;justify-content:center}
   }
 
   function load(){
+    try{ localStorage.removeItem('worklog_camera_place'); }catch(e){} // 清理已删除相机功能的缓存地点
     try{
       var raw = localStorage.getItem(KEY);
       if(raw){
